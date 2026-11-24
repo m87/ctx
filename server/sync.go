@@ -1,3 +1,5 @@
+//go:build experimental
+
 package server
 
 import (
@@ -14,6 +16,13 @@ type SyncHandler struct {
 
 func NewSyncHandler(manager *core.ContextManager) *SyncHandler {
 	return &SyncHandler{manager: manager}
+}
+
+func registerSyncRoutes(mux *http.ServeMux, manager *core.ContextManager) {
+	syncMux := http.NewServeMux()
+	registerSyncHandler(syncMux, manager)
+	mux.Handle("/sync/", http.StripPrefix("/sync", syncMux))
+	mux.Handle("/sync", http.StripPrefix("/sync", syncMux))
 }
 
 func registerSyncHandler(mux *http.ServeMux, manager *core.ContextManager) {

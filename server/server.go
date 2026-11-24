@@ -40,10 +40,7 @@ func NewServer(manager *core.ContextManager, settingsManager *core.SettingsManag
 func registerApiRoutes(mux *http.ServeMux, manager *core.ContextManager, settingsManager *core.SettingsManager) {
 	apiMux := http.NewServeMux()
 
-	syncMux := http.NewServeMux()
-	registerSyncHandler(syncMux, manager)
-	apiMux.Handle("/sync/", http.StripPrefix("/sync", syncMux))
-	apiMux.Handle("/sync", http.StripPrefix("/sync", syncMux))
+	registerSyncRoutes(apiMux, manager)
 
 	versionMux := http.NewServeMux()
 	registerVersionHandler(versionMux)
@@ -96,10 +93,7 @@ func registerApiRoutes(mux *http.ServeMux, manager *core.ContextManager, setting
 
 func registerLegacyRoutes(mux *http.ServeMux, manager *core.ContextManager, settingsManager *core.SettingsManager) {
 
-	syncMux := http.NewServeMux()
-	registerSyncHandler(syncMux, manager)
-	mux.Handle("/sync/", http.StripPrefix("/sync", syncMux))
-	mux.Handle("/sync", http.StripPrefix("/sync", syncMux))
+	registerSyncRoutes(mux, manager)
 
 	versionMux := http.NewServeMux()
 	registerVersionHandler(versionMux)
