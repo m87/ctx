@@ -89,6 +89,7 @@ func TestListOverlapping(t *testing.T) {
 	after := end.Add(time.Hour)
 	zero := time.Time{}
 	rows := []*core.Interval{
+		{Id: "offset", ContextId: "c", WorkspaceId: "w", Start: ptr(start.In(time.FixedZone("CEST", 2*3600))), End: &end},
 		{Id: "touch-start", ContextId: "c", WorkspaceId: "w", Start: &before, End: &start},
 		{Id: "touch-end", ContextId: "c", WorkspaceId: "w", Start: &end, End: &after},
 		{Id: "other-workspace", ContextId: "c", WorkspaceId: "other", Start: &start, End: &end},
@@ -102,7 +103,7 @@ func TestListOverlapping(t *testing.T) {
 	}
 	got, err := repo.ListOverlapping("w", start, end)
 	assert.NoError(t, err)
-	assert.Equal(t, []string{"covers-period", "open-end", "zero-end"}, intervalIDs(got))
+	assert.Equal(t, []string{"covers-period", "offset", "open-end", "zero-end"}, intervalIDs(got))
 }
 
 func ptr(value time.Time) *time.Time {

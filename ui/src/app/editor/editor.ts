@@ -34,6 +34,7 @@ import {
   DashboardScope,
   DashboardType,
 } from '../../api/dashboard/dashboard.service';
+import { apiErrorDescription } from '../../api/error';
 import { ProjectQueries } from '../../api/project/project.queries';
 import { QueryQueries } from '../../api/query/query.queries';
 import { ContextQueryResult } from '../../api/query/query.service';
@@ -309,12 +310,13 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
               </button>
             }
           }
-
-          @if (updateDashboardMutation.isError()) {
-            <span class="hidden text-xs text-destructive xl:inline" role="alert">Save failed</span>
-          }
         </div>
       </header>
+      @if (updateDashboardMutation.isError()) {
+        <p class="px-3 py-2 text-sm text-destructive" role="alert">
+          {{ updateErrorDescription() ?? 'Save failed' }}
+        </p>
+      }
 
       <div class="flex min-h-0 flex-1">
         <aside
@@ -735,7 +737,7 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
 
             @if (dashboardMutationError()) {
               <p class="text-xs text-destructive" role="alert">
-                Could not save the dashboard. Please try again.
+                {{ createErrorDescription() ?? 'Could not save the dashboard. Please try again.' }}
               </p>
             }
           </div>
@@ -999,7 +1001,12 @@ export class EditorComponent {
     selectedSavedQueryText(this.savedQueriesQuery.data() ?? [], this.selectedSavedQueryId()),
   );
   readonly queryPreview = injectQuery(() =>
-    this.queryQueries.result(this.selectedWorkspaceId() ?? '', this.queryText(), false),
+    this.queryQueries.result(
+      this.selectedWorkspaceId() ?? '',
+      this.queryText(),
+      this.timeZone.effectiveTimeZone(),
+      false,
+    ),
   );
   readonly previewSummary = computed(() => queryPreviewSummary(this.queryPreview.data()));
   readonly previewContexts = computed(() =>
@@ -1050,6 +1057,12 @@ export class EditorComponent {
       : 'Create dashboard',
   );
   readonly dashboardMutationPending = computed(() => this.createDashboardMutation.isPending());
+  readonly updateErrorDescription = computed(() =>
+    apiErrorDescription(this.updateDashboardMutation.error(), 'INVALID_DASHBOARD'),
+  );
+  readonly createErrorDescription = computed(() =>
+    apiErrorDescription(this.createDashboardMutation.error(), 'INVALID_DASHBOARD'),
+  );
   readonly dashboardMutationError = computed(() => this.createDashboardMutation.isError());
   readonly dashboardFormValid = computed(() => {
     const workspaceId = this.selectedWorkspaceId();

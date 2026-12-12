@@ -1,4 +1,13 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideStore } from '@ngxs/store';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
+import { createWidget } from './dashboard/dashboard-definition';
+import { WorkspaceState } from '../sidebar/workspace.state';
 import {
+  EditorComponent,
   DASHBOARD_COLUMN_COUNT,
   DASHBOARD_MINIMUM_ROW_COUNT,
   DASHBOARD_TYPE_OPTIONS,
@@ -157,4 +166,58 @@ describe('editor helpers', () => {
       }),
     ]);
   });
+});
+
+describe('EditorComponent dashboard save', () => {
+  const widget = createWidget('kpi', 'w2', { x: 0, y: 0, width: 4, height: 3 });
+  it.each([
+    { filter: 'dashboard', definition: { version: 1, query: 'label =', widgets: [] } },
+    {
+      filter: 'widget "w2"',
+      definition: { version: 1, query: '', widgets: [{ ...widget, query: 'label =' }] },
+    },
+  ])(
+    'displays INVALID_DASHBOARD for the $filter query and keeps the draft',
+    async ({ filter, definition }) => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideStore([WorkspaceState]),
+          provideRouter([]),
+          provideTanStackQuery(new QueryClient()),
+        ],
+      });
+      const fixture = TestBed.createComponent(EditorComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.dashboardDraft.set({
+        id: 'd1',
+        workspaceId: 'ws',
+        name: 'Focus',
+        type: 'custom',
+        active: true,
+        definition,
+      });
+      component.confirmDashboardEditing();
+      const http = TestBed.inject(HttpTestingController);
+      const description = `${filter} query: invalid context query: 1:8: expected value`;
+      await vi.waitFor(() => {
+        const request = http.expectOne({ method: 'PUT', url: '/api/dashboard/d1' });
+        expect(request.request.body.definition).toEqual(definition);
+        request.flush(
+          { code: 'INVALID_DASHBOARD', description },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector('[role=alert].text-destructive')
+            ?.textContent,
+        ).toContain(description);
+      });
+      expect(component.dashboardDraft()?.definition).toEqual(definition);
+    },
+  );
 });

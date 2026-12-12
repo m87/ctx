@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,5 +225,42 @@ func TestDashboardEvaluationRejectsMalformedBodyAndInvalidTimeZone(t *testing.T)
 		require.NoError(t, json.NewDecoder(response.Body).Decode(&body))
 		require.NotEmpty(t, body["code"])
 		require.NotEmpty(t, body["description"])
+	}
+}
+
+func TestDashboardSaveChecksCQL(t *testing.T) {
+	manager := newQueryTestManager(t)
+	handler := NewServer(manager, nil).Handler()
+	base := core.Dashboard{WorkspaceId: "workspace-1", Name: "Example", Type: core.DashboardTypeCustom}
+	id, err := manager.CreateDashboard(&base)
+	require.NoError(t, err)
+	for _, tc := range []struct{ name, dashboard, widget, description string }{
+		{"dashboard syntax", "name = ", "", "dashboard query: invalid context query: 1:8: expected value, got end of query"},
+		{"widget semantics", "", "unknown = x", `widget "w2" query: invalid context query: 1:1: unknown field "unknown"`},
+		{"dashboard length", strings.Repeat("Ł", 8001), "", "dashboard query: context query exceeds 8000 characters"},
+		{"widget length", "", strings.Repeat("Ł", 8001), `widget "w2" query: context query exceeds 8000 characters`},
+		{"valid", "name = " + strings.Repeat("Ł", 7993), "start >= -1M", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			candidate := base
+			candidate.Definition = json.RawMessage(fmt.Sprintf(`{"version":1,"query":%q,"widgets":[{"id":"w2","type":"text","query":%q,"layout":{"x":0,"y":0,"width":4,"height":3},"properties":{"text":"note"}}]}`, tc.dashboard, tc.widget))
+			payload, err := json.Marshal(candidate)
+			require.NoError(t, err)
+			for _, route := range []struct {
+				method, path string
+				success      int
+			}{{http.MethodPost, "/api/dashboard", http.StatusCreated}, {http.MethodPut, "/api/dashboard/" + id, http.StatusOK}} {
+				response := httptest.NewRecorder()
+				handler.ServeHTTP(response, httptest.NewRequest(route.method, route.path, bytes.NewReader(payload)))
+				if tc.description == "" {
+					require.Equal(t, route.success, response.Code)
+					continue
+				}
+				require.Equal(t, http.StatusBadRequest, response.Code)
+				var body ErrorResponse
+				require.NoError(t, json.NewDecoder(response.Body).Decode(&body))
+				require.Equal(t, ErrorResponse{Code: "INVALID_DASHBOARD", Description: tc.description}, body)
+			}
+		})
 	}
 }

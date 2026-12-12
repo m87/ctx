@@ -2,6 +2,8 @@ package core
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -158,11 +160,41 @@ func TestTextWidgetPresentationValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			definition := json.RawMessage(`{"version":1,"query":"","widgets":[{"id":"note","type":"text","query":"","layout":{"x":0,"y":0,"width":4,"height":3},"properties":` + tc.properties + `}]}`)
-			err := validateDashboardDefinition(definition)
+			err := validateDashboardDefinition(definition, ValidateContextQuery)
 			if tc.valid {
 				require.NoError(t, err)
 			} else {
 				require.Error(t, err)
+			}
+		})
+	}
+}
+
+func TestDashboardSaveChecksCQL(t *testing.T) {
+	test := NewTestContextManager()
+	base := Dashboard{WorkspaceId: TestWorkspaceID, Name: "Example", Type: DashboardTypeCustom}
+	id, err := test.Manager.CreateDashboard(&base)
+	require.NoError(t, err)
+	for _, tc := range []struct{ name, dashboard, widget, description string }{
+		{"dashboard syntax", "name = ", "", "dashboard query: invalid context query: 1:8: expected value, got end of query"},
+		{"widget semantics", "", "unknown = x", `widget "w2" query: invalid context query: 1:1: unknown field "unknown"`},
+		{"dashboard length", strings.Repeat("Ł", 8001), "", "dashboard query: context query exceeds 8000 characters"},
+		{"widget length", "", strings.Repeat("Ł", 8001), `widget "w2" query: context query exceeds 8000 characters`},
+		{"valid", "name = " + strings.Repeat("Ł", 7993), "start >= -1M", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			candidate := base
+			candidate.Definition = json.RawMessage(fmt.Sprintf(`{"version":1,"query":%q,"widgets":[{"id":"w2","type":"text","query":%q,"layout":{"x":0,"y":0,"width":4,"height":3},"properties":{"text":"note"}}]}`, tc.dashboard, tc.widget))
+			_, createErr := test.Manager.CreateDashboard(&candidate)
+			candidate.Id = id
+			updateErr := test.Manager.UpdateDashboard(&candidate)
+			for _, err := range []error{createErr, updateErr} {
+				if tc.description == "" {
+					require.NoError(t, err)
+				} else {
+					require.ErrorAs(t, err, new(*InvalidDashboardError))
+					require.EqualError(t, err, tc.description)
+				}
 			}
 		})
 	}

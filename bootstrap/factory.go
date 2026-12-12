@@ -37,6 +37,7 @@ func newContextManager(db *gorm.DB) *core.ContextManager {
 	)
 	manager.SavedQueryRepository = storage.NewSavedQueryRepository(db)
 	manager.DashboardRepository = storage.NewDashboardRepository(db)
+	manager.QueryInterpreter = &core.DefaultContextQueryInterpreter{Compiler: storage.NewContextQueryCompiler()}
 	manager.RunInTransaction = func(fn func(*core.ContextManager) error) error {
 		return db.Transaction(func(tx *gorm.DB) error {
 			return fn(newContextManager(tx))

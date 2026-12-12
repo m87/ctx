@@ -64,6 +64,9 @@ func (h *SavedQueryHandler) createSavedQuery(w http.ResponseWriter, r *http.Requ
 
 	id, err := h.manager.CreateSavedQuery(&query)
 	if err != nil {
+		if writeQueryRequestError(w, err) {
+			return
+		}
 		var workspaceNotFound *core.WorkspaceNotFoundError
 		if errors.As(err, &workspaceNotFound) {
 			writeError(w, http.StatusNotFound, "WORKSPACE_NOT_FOUND", "Workspace not found")

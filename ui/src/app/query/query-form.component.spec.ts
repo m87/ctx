@@ -10,9 +10,12 @@ describe('query suggestions', () => {
     expect(QUERY_SUGGESTIONS).toEqual([
       'and',
       'or',
+      'not',
       'in',
-      '!=',
+      'not in',
+      '=',
       '==',
+      '!=',
       '~',
       '<',
       '>',
@@ -20,12 +23,34 @@ describe('query suggestions', () => {
       '>=',
       'text',
       'name',
+      'description',
       'label',
       'project',
+      'status',
+      'archived',
       'start',
       'end',
       'duration',
       'sessions',
+      'session.start',
+      'session.end',
+      'session.duration',
+      'min',
+      'max',
+      'sum',
+      'mean',
+      'active',
+      'inactive',
+      'true',
+      'false',
+      'now',
+      'y',
+      'M',
+      'w',
+      'd',
+      'h',
+      'm',
+      's',
     ]);
   });
 
@@ -35,7 +60,24 @@ describe('query suggestions', () => {
       end: 13,
       suggestions: ['name'],
     });
+    expect(getQuerySuggestionContext('session.st', 10)).toEqual({
+      start: 0,
+      end: 10,
+      suggestions: ['session.start'],
+    });
     expect(getQuerySuggestionContext('sessions !', 10).suggestions).toEqual(['!=']);
+  });
+
+  it('suggests case-sensitive units after numeric literals', () => {
+    expect(getQuerySuggestionContext('start >= -1M', 12).suggestions).toEqual(['M']);
+    expect(getQuerySuggestionContext('start >= -1m', 12).suggestions).toEqual(['m']);
+    expect(getQuerySuggestionContext('duration > 1', 12).suggestions).toEqual([
+      'w',
+      'd',
+      'h',
+      'm',
+      's',
+    ]);
   });
 
   it('does not offer query terms inside quoted text', () => {
@@ -47,7 +89,7 @@ describe('QueryFormComponent', () => {
   it('offers saving when the current query can be saved', () => {
     TestBed.configureTestingModule({ imports: [QueryFormComponent] });
     const fixture = TestBed.createComponent(QueryFormComponent);
-    fixture.componentRef.setInput('query', 'tag = focus');
+    fixture.componentRef.setInput('query', 'label = focus');
     fixture.componentRef.setInput('canSave', true);
     let requestedSave = false;
     fixture.componentInstance.saveStart.subscribe(() => (requestedSave = true));

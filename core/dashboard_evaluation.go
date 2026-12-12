@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/m87/ctx/cql"
 )
 
 type DashboardScope struct {
@@ -135,7 +137,7 @@ type DashboardEvaluation struct {
 type dashboardPeriodRange struct{ start, end time.Time }
 
 func (m *ContextManager) EvaluateDashboard(request DashboardEvaluationRequest) (*DashboardEvaluation, error) {
-	if err := validateDashboardDefinition(request.Definition); err != nil {
+	if err := validateDashboardDefinition(request.Definition, validateContextQueryLength); err != nil {
 		return nil, err
 	}
 	var definition dashboardDefinition
@@ -194,7 +196,8 @@ func (m *ContextManager) EvaluateDashboard(request DashboardEvaluationRequest) (
 	if err != nil {
 		return nil, err
 	}
-	base, queryErr := m.dashboardQueryContexts(request.WorkspaceID, contexts, definition.Query)
+	env := cql.QueryEnv{Now: asOf, Location: location}
+	base, queryErr := m.dashboardQueryContexts(request.WorkspaceID, contexts, definition.Query, env)
 	for _, widget := range definition.Widgets {
 		if widget.Type == "text" {
 			continue
@@ -217,7 +220,7 @@ func (m *ContextManager) EvaluateDashboard(request DashboardEvaluationRequest) (
 			result.Widgets[widget.ID] = metric
 			continue
 		}
-		selected, err := m.dashboardQueryContexts(request.WorkspaceID, base, widget.Query)
+		selected, err := m.dashboardQueryContexts(request.WorkspaceID, base, widget.Query, env)
 		if err != nil {
 			metric.Error = err.Error()
 			result.Widgets[widget.ID] = metric
@@ -344,8 +347,8 @@ func (m *ContextManager) validateDashboardScope(workspaceID string, scope Dashbo
 	return nil
 }
 
-func (m *ContextManager) dashboardQueryContexts(workspaceID string, contexts []*Context, query string) ([]*Context, error) {
-	sqlQuery, err := m.interpretContextQuery(query)
+func (m *ContextManager) dashboardQueryContexts(workspaceID string, contexts []*Context, query string, env cql.QueryEnv) ([]*Context, error) {
+	sqlQuery, err := m.interpretContextQuery(query, env)
 	if err != nil {
 		return nil, err
 	}

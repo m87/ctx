@@ -34,14 +34,13 @@ func (m *ContextManager) CreateSavedQuery(query *SavedQuery) (string, error) {
 
 	query.WorkspaceId = strings.TrimSpace(query.WorkspaceId)
 	query.Name = strings.TrimSpace(query.Name)
-	query.Query = strings.TrimSpace(query.Query)
 	if query.WorkspaceId == "" {
 		return "", &WorkspaceNotFoundError{}
 	}
 	if query.Name == "" {
 		return "", fmt.Errorf("saved query name is required")
 	}
-	if query.Query == "" {
+	if strings.TrimSpace(query.Query) == "" {
 		return "", fmt.Errorf("saved query text is required")
 	}
 	if m.SavedQueryRepository == nil {
@@ -56,6 +55,10 @@ func (m *ContextManager) CreateSavedQuery(query *SavedQuery) (string, error) {
 		return "", &WorkspaceNotFoundError{WorkspaceId: query.WorkspaceId}
 	}
 
+	if err := ValidateContextQuery(query.Query); err != nil {
+		return "", err
+	}
+	query.Query = strings.TrimSpace(query.Query)
 	query.Id = ""
 	return m.SavedQueryRepository.Save(query)
 }

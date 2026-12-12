@@ -21,6 +21,7 @@ type ContextRepositoryMock struct {
 	listByWorkspaceError error
 	listByWorkspaceCalls int
 	listedWorkspaceID    string
+	queryErrorFor        string
 }
 
 func NewContextRepositoryMock(contexts ...*Context) *ContextRepositoryMock {
@@ -112,6 +113,9 @@ func (m *ContextRepositoryMock) List() ([]*Context, error) {
 
 func (m *ContextRepositoryMock) Query(query *ContextSQLQuery) ([]*Context, error) {
 	m.lastQuery = query
+	if query != nil && m.queryErrorFor != "" && query.WhereClause == m.queryErrorFor {
+		return nil, errors.New("syntax error")
+	}
 	if query == nil || query.WorkspaceId == "" {
 		return copyPointerSlice(m.contexts), nil
 	}

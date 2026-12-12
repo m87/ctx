@@ -18,6 +18,7 @@ func NewTestContextManager(current time.Time) *core.ContextManager {
 	)
 	manager.SavedQueryRepository = storage.NewSavedQueryRepository(s.DB)
 	manager.DashboardRepository = storage.NewDashboardRepository(s.DB)
+	manager.QueryInterpreter = &core.DefaultContextQueryInterpreter{Compiler: storage.NewContextQueryCompiler()}
 	return manager
 }
 

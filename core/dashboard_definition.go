@@ -8,10 +8,9 @@ import (
 )
 
 const (
-	dashboardColumnCount    = 16
-	dashboardMaxWidgets     = 200
-	dashboardMaxQueryLength = 8000
-	dashboardMaxTextLength  = 20000
+	dashboardColumnCount   = 16
+	dashboardMaxWidgets    = 200
+	dashboardMaxTextLength = 20000
 )
 
 type dashboardDefinition struct {
@@ -36,7 +35,7 @@ type dashboardWidgetLayout struct {
 	Height int `json:"height"`
 }
 
-func validateDashboardDefinition(raw json.RawMessage) error {
+func validateDashboardDefinition(raw json.RawMessage, validateQuery func(string) error) error {
 	if len(raw) == 0 {
 		return nil
 	}
@@ -67,8 +66,8 @@ func validateDashboardDefinition(raw json.RawMessage) error {
 	if definition.Period != "" && !slices.Contains(dashboardPeriods, definition.Period) {
 		return invalidDefinition("invalid dashboard period")
 	}
-	if len(definition.Query) > dashboardMaxQueryLength {
-		return invalidDefinition("dashboard query exceeds 8000 characters")
+	if err := validateQuery(definition.Query); err != nil {
+		return invalidDefinition("dashboard query: " + err.Error())
 	}
 	if _, ok := root["widgets"].([]interface{}); !ok {
 		return invalidDefinition("dashboard widgets must be an array")
@@ -121,8 +120,8 @@ func validateDashboardDefinition(raw json.RawMessage) error {
 		if layout.X < 0 || layout.X+layout.Width > dashboardColumnCount || layout.Y < 0 || layout.Width < minimumWidth || layout.Height < minimumHeight {
 			return invalidDefinition("widget layout is outside the grid or below its minimum size")
 		}
-		if len(widget.Query) > dashboardMaxQueryLength {
-			return invalidDefinition("widget query exceeds 8000 characters")
+		if err := validateQuery(widget.Query); err != nil {
+			return invalidDefinition(fmt.Sprintf("widget %q query: %s", widget.ID, err))
 		}
 		if widget.Type == "text" {
 			text, ok := widget.Properties["text"].(string)

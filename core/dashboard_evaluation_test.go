@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/m87/ctx/cql"
 	"github.com/stretchr/testify/require"
 )
 
@@ -76,7 +77,7 @@ func TestEvaluateDashboardRadarGroupsWeekdayValuesOnSharedAxes(t *testing.T) {
 	require.True(t, endOfPeriod.Equal(widget.End))
 }
 
-func TestEvaluateDashboardPassthroughQueryDoesNotFilterOrReject(t *testing.T) {
+func TestEvaluateDashboardEmptyAndInvalidWidgetFilters(t *testing.T) {
 	test := NewTestContextManager()
 	now := time.Date(2026, time.September, 27, 16, 0, 0, 0, time.UTC)
 	test.TimeProvider.Set(now)
@@ -91,6 +92,11 @@ func TestEvaluateDashboardPassthroughQueryDoesNotFilterOrReject(t *testing.T) {
 			TimeZone:    "UTC",
 		})
 		require.NoError(t, err)
+		if query != "" {
+			require.Contains(t, result.Widgets["metric"].Error, "invalid context query: 1:")
+			require.Nil(t, result.Widgets["metric"].Value)
+			continue
+		}
 		require.NotNil(t, result.Widgets["metric"].Value)
 		require.Equal(t, float64(time.Hour/time.Millisecond), *result.Widgets["metric"].Value)
 	}
@@ -398,7 +404,7 @@ func TestDashboardMetricPeriodUsesDailyScopeAndWarsawDSTBoundaries(t *testing.T)
 
 type failingDashboardQueryInterpreter struct{ err error }
 
-func (i failingDashboardQueryInterpreter) Interpret(string) (*ContextSQLQuery, error) {
+func (i failingDashboardQueryInterpreter) Interpret(string, cql.QueryEnv) (*ContextSQLQuery, error) {
 	return nil, i.err
 }
 
@@ -429,4 +435,30 @@ func TestEvaluateDashboardPreservesRepositoryAndInterpreterErrors(t *testing.T) 
 		require.Contains(t, result.Widgets["metric"].Error, "interpreter unavailable")
 		require.Nil(t, result.Widgets["metric"].Value)
 	})
+}
+
+type locationRecordingDashboardQueryInterpreter struct {
+	envs []cql.QueryEnv
+}
+
+func (i *locationRecordingDashboardQueryInterpreter) Interpret(_ string, env cql.QueryEnv) (*ContextSQLQuery, error) {
+	i.envs = append(i.envs, env)
+	return &ContextSQLQuery{}, nil
+}
+
+func TestEvaluateDashboardPassesDashboardLocationToQueryInterpreter(t *testing.T) {
+	test := NewTestContextManager()
+	interpreter := &locationRecordingDashboardQueryInterpreter{}
+	test.Manager.QueryInterpreter = interpreter
+
+	result, err := test.Manager.EvaluateDashboard(DashboardEvaluationRequest{
+		WorkspaceID: TestWorkspaceID, Definition: metricDefinition("duration.sum", "include", "start >= 2026-03-01"), TimeZone: "Europe/Warsaw",
+	})
+
+	require.NoError(t, err)
+	require.Len(t, interpreter.envs, 2)
+	for _, env := range interpreter.envs {
+		require.Equal(t, "Europe/Warsaw", env.Location.String())
+		require.Equal(t, result.AsOf, env.Now)
+	}
 }

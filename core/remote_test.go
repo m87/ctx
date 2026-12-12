@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -85,5 +87,39 @@ func TestRemoteClientReturnsResponseError(t *testing.T) {
 	_, err := client.GetWorkspace("missing")
 	if err == nil || !strings.Contains(err.Error(), "remote request failed (404): workspace not found") {
 		t.Fatalf("expected remote response error, got %v", err)
+	}
+}
+
+func TestRemoteQueryContexts(t *testing.T) {
+	const invalid = "invalid context query: 1:8: expected value, got end of query"
+	for _, tc := range []struct {
+		name    string
+		status  int
+		body    string
+		wantErr string
+	}{
+		{"success", 200, `{"workspaceId":"w","totalSessions":2}`, ""},
+		{"invalid", 400, `{"code":"INVALID_QUERY","description":"` + invalid + `"}`, invalid},
+		{"unstructured", 503, "offline", "remote request failed (503): offline"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := NewRemoteClient("http://remote", 0)
+			client.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				require.Equal(t, http.MethodPost, r.Method)
+				require.Equal(t, "/api/query/result", r.URL.Path)
+				body, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				require.JSONEq(t, `{"query":"name = ","workspaceId":"w","timeZone":"Europe/Warsaw"}`, string(body))
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+			})
+			result, err := client.QueryContexts("w", "name = ", "Europe/Warsaw")
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, "w", result.WorkspaceId)
+			require.Equal(t, 2, result.TotalSessions)
+		})
 	}
 }

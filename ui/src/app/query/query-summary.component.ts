@@ -54,7 +54,9 @@ export function contextQueryResultAsListItems(
     QueryErrorStateComponent,
   ],
   template: `
-    @if (showError()) {
+    @if (validationError(); as message) {
+      <p class="text-sm text-destructive" role="alert">{{ message }}</p>
+    } @else if (showError()) {
       <ctx-query-error-state
         [error]="error()"
         [paused]="paused()"
@@ -164,6 +166,7 @@ export class QuerySummaryComponent {
   readonly summaryView = signal<SummaryView>('contexts');
   readonly result = input<ContextQueryResult | null>(null);
   readonly loading = input(false);
+  readonly validationError = input<string | null>(null);
   readonly showError = input(false);
   readonly error = input<unknown>(null);
   readonly paused = input(false);

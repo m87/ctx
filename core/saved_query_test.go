@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -76,4 +77,29 @@ func TestContextManagerDeletesSavedQuery(t *testing.T) {
 	err := test.Manager.DeleteSavedQuery("query-1")
 	var notFound *SavedQueryNotFoundError
 	require.ErrorAs(t, err, &notFound)
+}
+
+func TestSavedQueryCQLValidation(t *testing.T) {
+	test := NewTestContextManager()
+	for _, tc := range []struct {
+		name, query string
+		errorType   any
+	}{
+		{"syntax", "name = ", new(*InvalidContextQueryError)},
+		{"semantics", "unknown = x", new(*InvalidContextQueryError)},
+		{"raw length", strings.Repeat(" ", 7993) + "name = x", new(*ContextQueryTooLongError)},
+		{"unicode boundary", "name = " + strings.Repeat("Ł", 7993), nil},
+		{"relative time", "start >= -3000y", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			id, err := test.Manager.CreateSavedQuery(&SavedQuery{WorkspaceId: TestWorkspaceID, Name: "Focus", Query: tc.query})
+			if tc.errorType != nil {
+				require.ErrorAs(t, err, tc.errorType)
+				require.Empty(t, id)
+				return
+			}
+			require.NoError(t, err)
+			require.NotEmpty(t, id)
+		})
+	}
 }

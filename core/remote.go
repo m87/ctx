@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -130,7 +131,7 @@ func (c *RemoteClient) requestJSON(method, path string, request any, response an
 		if bodyText == "" {
 			bodyText = http.StatusText(status)
 		}
-		return fmt.Errorf("remote request failed (%d): %s", status, bodyText)
+		return &remoteResponseError{status: status, body: bodyText}
 	}
 
 	if response != nil && len(body) > 0 {
@@ -140,6 +141,46 @@ func (c *RemoteClient) requestJSON(method, path string, request any, response an
 	}
 
 	return nil
+}
+
+type remoteResponseError struct {
+	status int
+	body   string
+}
+
+func (e *remoteResponseError) Error() string {
+	return fmt.Sprintf("remote request failed (%d): %s", e.status, e.body)
+}
+
+func queryResponseError(err error) error {
+	var response *remoteResponseError
+	if errors.As(err, &response) {
+		var detail struct {
+			Code        string
+			Description string
+		}
+		if json.Unmarshal([]byte(response.body), &detail) == nil && detail.Code != "" && detail.Description != "" {
+			return errors.New(detail.Description)
+		}
+	}
+	return err
+}
+
+func (c *RemoteClient) QueryContexts(workspaceID, query, timeZone string) (*ContextQueryResult, error) {
+	request := map[string]string{"workspaceId": workspaceID, "query": query, "timeZone": timeZone}
+	var result ContextQueryResult
+	if err := c.requestJSON(http.MethodPost, "/api/query/result", request, &result); err != nil {
+		return nil, queryResponseError(err)
+	}
+	return &result, nil
+}
+
+func (c *RemoteClient) GetSavedQuery(id string) (*SavedQuery, error) {
+	var saved SavedQuery
+	if err := c.requestJSON(http.MethodGet, "/api/query/saved/"+url.PathEscape(strings.TrimSpace(id)), nil, &saved); err != nil {
+		return nil, queryResponseError(err)
+	}
+	return &saved, nil
 }
 
 func (c *RemoteClient) ArchiveContext(contextID string) error {

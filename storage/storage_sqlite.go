@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -76,8 +77,24 @@ func Migrate(db *gorm.DB) error {
 			return err
 		}
 
+		if err := migrateIntervalInstants(tx); err != nil {
+			return err
+		}
 		return migrateDashboardActivation(tx, hadDashboardActive)
 	})
+}
+
+func migrateIntervalInstants(tx *gorm.DB) error {
+	const digits = "[0-9][0-9]"
+	const pattern = digits + digits + "-" + digits + "-" + digits + "T" + digits + ":" + digits + ":" + digits + "." + digits + digits + digits + digits + "[0-9]Z"
+	for _, column := range []string{"start", `"end"`} {
+		query := fmt.Sprintf(`UPDATE intervals SET %[1]s = ctx_instant(%[1]s)
+   WHERE %[1]s IS NOT NULL AND (%[1]s NOT GLOB ? OR %[1]s <> ctx_instant(%[1]s))`, column)
+		if err := tx.Exec(query, pattern).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Exec(`CREATE INDEX IF NOT EXISTS idx_intervals_workspace_start ON intervals(workspace_id, start)`).Error
 }
 
 func migrateDashboardActivation(db *gorm.DB, hadActive bool) error {

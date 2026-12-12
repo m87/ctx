@@ -155,7 +155,7 @@ func (m *ContextManager) validateDashboard(dashboard *Dashboard) error {
 	if !json.Valid(dashboard.Definition) {
 		return &InvalidDashboardError{Description: "dashboard definition must be valid JSON"}
 	}
-	if err := validateDashboardDefinition(dashboard.Definition); err != nil {
+	if err := validateDashboardDefinition(dashboard.Definition, ValidateContextQuery); err != nil {
 		return err
 	}
 

@@ -115,11 +115,6 @@ func registerLegacyRoutes(mux *http.ServeMux, manager *core.ContextManager, sett
 	mux.Handle("/context/", http.StripPrefix("/context", contextMux))
 	mux.Handle("/context", http.StripPrefix("/context", contextMux))
 
-	queryMux := http.NewServeMux()
-	registerQueryHandler(queryMux, manager)
-	mux.Handle("/query/", stripPrefixOrRoot("/query", queryMux))
-	mux.Handle("/query", stripPrefixOrRoot("/query", queryMux))
-
 	projectMux := http.NewServeMux()
 	registerProjectHandler(projectMux, manager)
 	mux.Handle("/project/", http.StripPrefix("/project", projectMux))

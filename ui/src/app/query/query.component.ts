@@ -6,9 +6,11 @@ import { lucideTrash2 } from '@ng-icons/lucide';
 import { Store } from '@ngxs/store';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { map } from 'rxjs';
+import { apiErrorDescription } from '../../api/error';
 import { QueryQueries } from '../../api/query/query.queries';
 import { SavedQueryMutations } from '../../api/query/saved-query.mutations';
 import { SavedQueryQueries } from '../../api/query/saved-query.queries';
+import { TimeZoneService } from '../shared/time-zone.service';
 import { WorkspaceState } from '../sidebar/workspace.state';
 import { QueryFormComponent } from './query-form.component';
 import { QuerySummaryComponent } from './query-summary.component';
@@ -75,7 +77,7 @@ import { QuerySummaryComponent } from './query-summary.component';
 
           @if (createSavedQueryMutation.isError()) {
             <p class="-mt-4 text-sm text-destructive" role="alert">
-              Could not save this query. Please try again.
+              {{ saveError() ?? 'Could not save this query. Please try again.' }}
             </p>
           }
         }
@@ -83,6 +85,7 @@ import { QuerySummaryComponent } from './query-summary.component';
         <ctx-query-summary
           [result]="queryResultQuery.data() ?? null"
           [loading]="isLoading()"
+          [validationError]="runError()"
           [showError]="showError()"
           [error]="pageError()"
           [paused]="isPaused()"
@@ -108,6 +111,7 @@ export class QueryComponent {
   private readonly queryQueries = inject(QueryQueries);
   private readonly savedQueryQueries = inject(SavedQueryQueries);
   private readonly savedQueryMutations = inject(SavedQueryMutations);
+  private readonly timeZone = inject(TimeZoneService);
 
   readonly savedQueryId = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
@@ -130,11 +134,22 @@ export class QueryComponent {
     () => this.savedQueryId().length === 0 || this.savedQueryQuery.data() !== undefined,
   );
   readonly queryResultQuery = injectQuery(() =>
-    this.queryQueries.result(this.resultWorkspaceId(), this.resultQuery(), this.resultEnabled()),
+    this.queryQueries.result(
+      this.resultWorkspaceId(),
+      this.resultQuery(),
+      this.timeZone.effectiveTimeZone(),
+      this.resultEnabled(),
+    ),
   );
   readonly createSavedQueryMutation = injectMutation(() => this.savedQueryMutations.create());
   readonly deleteSavedQueryMutation = injectMutation(() => this.savedQueryMutations.delete());
 
+  readonly runError = computed(() =>
+    apiErrorDescription(this.queryResultQuery.error(), 'INVALID_QUERY', 'QUERY_TOO_LONG'),
+  );
+  readonly saveError = computed(() =>
+    apiErrorDescription(this.createSavedQueryMutation.error(), 'INVALID_QUERY', 'QUERY_TOO_LONG'),
+  );
   readonly canSave = computed(
     () => this.activeWorkspaceId() !== null && this.queryInput().trim().length > 0,
   );
@@ -169,7 +184,7 @@ export class QueryComponent {
   );
 
   runQuery(): void {
-    const query = this.queryInput().trim();
+    const query = this.queryInput();
     if (query === this.submittedQuery()) {
       void this.queryResultQuery.refetch();
       return;
@@ -201,8 +216,8 @@ export class QueryComponent {
   saveQuery(): void {
     const workspaceId = this.activeWorkspaceId();
     const name = this.saveName().trim();
-    const query = this.queryInput().trim();
-    if (!workspaceId || !name || !query || this.createSavedQueryMutation.isPending()) {
+    const query = this.queryInput();
+    if (!workspaceId || !name || !query.trim() || this.createSavedQueryMutation.isPending()) {
       return;
     }
 

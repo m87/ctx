@@ -6,6 +6,7 @@ import { Context } from '../context/context.service';
 export interface ContextQueryInput {
   workspaceId: string;
   query: string;
+  timeZone: string;
 }
 
 export interface ContextQueryStats {
@@ -15,7 +16,9 @@ export interface ContextQueryStats {
   intervalCount: number;
 }
 
-export interface ContextQueryResult extends ContextQueryInput {
+export interface ContextQueryResult {
+  workspaceId: string;
+  query: string;
   contexts: Context[];
   contextStats: ContextQueryStats[];
   totalDuration: number;

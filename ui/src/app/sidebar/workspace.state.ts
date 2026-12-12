@@ -51,6 +51,10 @@ export class WorkspaceState implements NgxsAfterBootstrap {
   }
 
   ngxsAfterBootstrap(ctx: StateContext<WorkspaceStateModel>): void {
+    const workspaceId = new URLSearchParams(window.location.search).get('workspace');
+    if (workspaceId && workspaceId !== ctx.getState().selectedWorkspaceId) {
+      ctx.patchState({ selectedWorkspaceId: workspaceId, selectedProjectId: null });
+    }
     ctx.patchState({ initialized: true });
   }
 

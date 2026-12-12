@@ -423,12 +423,12 @@ func (m *NodDataMigrator) migrateContextTags(data *legacyData) error {
 }
 
 func (m *NodDataMigrator) migrateIntervals(data *legacyData) error {
-	entities := make([]storage.IntervalEntity, 0)
+	entities := make([]*storage.IntervalEntity, 0)
 	for _, node := range data.nodes {
 		if node.Kind != "interval" {
 			continue
 		}
-		entities = append(entities, storage.IntervalEntity{
+		entities = append(entities, storage.NewIntervalEntityFromModel(&core.Interval{
 			Id:          node.Id,
 			ContextId:   stringValue(node.ParentId),
 			Start:       legacyTimeValue(data.kv, node.Id, "start"),
@@ -436,7 +436,7 @@ func (m *NodDataMigrator) migrateIntervals(data *legacyData) error {
 			Duration:    time.Duration(legacyInt64Value(data.kv, node.Id, "duration")),
 			Status:      node.Status,
 			WorkspaceId: stringValue(node.NamespaceId),
-		})
+		}))
 	}
 
 	if err := upsertById(m.db, entities); err != nil {

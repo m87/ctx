@@ -3,12 +3,15 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSave, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
-export const QUERY_SUGGESTIONS = [
+const QUERY_TERMS = [
   'and',
   'or',
+  'not',
   'in',
-  '!=',
+  'not in',
+  '=',
   '==',
+  '!=',
   '~',
   '<',
   '>',
@@ -16,13 +19,32 @@ export const QUERY_SUGGESTIONS = [
   '>=',
   'text',
   'name',
+  'description',
   'label',
   'project',
+  'status',
+  'archived',
   'start',
   'end',
   'duration',
   'sessions',
+  'session.start',
+  'session.end',
+  'session.duration',
+  'min',
+  'max',
+  'sum',
+  'mean',
+  'active',
+  'inactive',
+  'true',
+  'false',
+  'now',
 ] as const;
+
+const DURATION_UNITS = ['w', 'd', 'h', 'm', 's'] as const;
+const RELATIVE_UNITS = ['y', 'M', ...DURATION_UNITS] as const;
+export const QUERY_SUGGESTIONS = [...QUERY_TERMS, ...RELATIVE_UNITS] as const;
 
 interface SuggestionContext {
   start: number;
@@ -37,20 +59,26 @@ export function getQuerySuggestionContext(query: string, cursor: number): Sugges
   }
 
   const beforeCursor = query.slice(0, safeCursor);
-  const fragmentMatch = beforeCursor.match(/[A-Za-z]+$|[!<>=~]+$/);
+  const fragmentMatch = beforeCursor.match(/[A-Za-z.]+$|[!<>=~]+$/);
   const fragment = fragmentMatch?.[0] ?? '';
   const start = safeCursor - fragment.length;
-  const fragmentPattern = /^[A-Za-z]/.test(fragment) ? /[A-Za-z]/ : /[!<>=~]/;
+  const fragmentPattern = /^[A-Za-z]/.test(fragment) ? /[A-Za-z.]/ : /[!<>=~]/;
   let end = safeCursor;
 
   while (end < query.length && fragment && fragmentPattern.test(query[end])) {
     end++;
   }
 
+  const literalPrefix = beforeCursor.slice(0, start);
+  if (/\d$/.test(literalPrefix)) {
+    const units = /-\d+$/.test(literalPrefix) ? RELATIVE_UNITS : DURATION_UNITS;
+    return { start, end, suggestions: units.filter((unit) => unit.startsWith(fragment)) };
+  }
+
   return {
     start,
     end,
-    suggestions: QUERY_SUGGESTIONS.filter((suggestion) =>
+    suggestions: QUERY_TERMS.filter((suggestion) =>
       suggestion.toLowerCase().startsWith(fragment.toLowerCase()),
     ),
   };
@@ -108,7 +136,6 @@ function isInsideQuotedText(query: string, cursor: number): boolean {
             aria-controls="context-query-suggestions"
             [attr.aria-activedescendant]="activeSuggestionId()"
             [attr.aria-expanded]="suggestionsOpen()"
-            aria-describedby="context-query-help"
             spellcheck="false"
           ></textarea>
           @if (suggestionsOpen()) {
@@ -189,34 +216,22 @@ function isInsideQuotedText(query: string, cursor: number): boolean {
             </div>
           </div>
         } @else {
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div id="context-query-help" class="flex min-w-0 items-center gap-2 text-xs">
-              <span
-                class="shrink-0 rounded-full border bg-background px-2 py-0.5 font-medium text-muted-foreground"
-              >
-                Preview
-              </span>
-              <span class="truncate text-muted-foreground">
-                Interpreter not connected — showing all workspace contexts
-              </span>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-              <button
-                hlmBtn
-                type="button"
-                variant="ghost"
-                class="h-8 px-2.5 text-xs"
-                [disabled]="!canSave()"
-                (click)="saveStart.emit()"
-              >
-                <ng-icon name="lucideSave" class="text-xs"></ng-icon>
-                Save query
-              </button>
-              <span class="hidden text-meta text-muted-foreground sm:inline">
-                Ctrl&nbsp;+&nbsp;Enter
-              </span>
-              <button hlmBtn type="submit" variant="outline" class="h-8 px-3 text-xs">Run</button>
-            </div>
+          <div class="flex items-center justify-end gap-2">
+            <button
+              hlmBtn
+              type="button"
+              variant="ghost"
+              class="h-8 px-2.5 text-xs"
+              [disabled]="!canSave()"
+              (click)="saveStart.emit()"
+            >
+              <ng-icon name="lucideSave" class="text-xs"></ng-icon>
+              Save query
+            </button>
+            <span class="hidden text-meta text-muted-foreground sm:inline">
+              Ctrl&nbsp;+&nbsp;Enter
+            </span>
+            <button hlmBtn type="submit" variant="outline" class="h-8 px-3 text-xs">Run</button>
           </div>
         }
       </div>

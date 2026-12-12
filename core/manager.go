@@ -50,7 +50,7 @@ func NewContextManager(
 		IntervalRepository:  intervalRepo,
 		WorkspaceRepository: workspaceRepo,
 		ProjectRepository:   projectRepo,
-		QueryInterpreter:    &PassthroughContextQueryInterpreter{},
+		QueryInterpreter:    &DefaultContextQueryInterpreter{},
 	}
 	manager.RunInTransaction = func(fn func(*ContextManager) error) error {
 		return fn(manager)
@@ -434,7 +434,11 @@ func (m *ContextManager) GetWorkspaceStats(workspaceId string) (*WorkspaceStats,
 		return nil, err
 	}
 
-	contextStats, totalDuration, totalSessions, err := m.getContextCollectionStats(contexts)
+	now := m.TimeProvider.Now().UTC()
+	contextStats, totalDuration, totalSessions, err := m.getContextCollectionStats(contexts, func(interval *Interval) (time.Duration, bool) {
+		duration := intervalDurationAt(interval, now)
+		return duration, duration > 0
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -448,8 +452,7 @@ func (m *ContextManager) GetWorkspaceStats(workspaceId string) (*WorkspaceStats,
 	}, nil
 }
 
-func (m *ContextManager) getContextCollectionStats(contexts []*Context) ([]*WorkspaceContextStats, time.Duration, int, error) {
-	now := m.TimeProvider.Now().UTC()
+func (m *ContextManager) getContextCollectionStats(contexts []*Context, contribution func(*Interval) (time.Duration, bool)) ([]*WorkspaceContextStats, time.Duration, int, error) {
 	contextStats := make([]*WorkspaceContextStats, 0, len(contexts))
 	var totalDuration time.Duration
 	var totalSessions int
@@ -466,8 +469,11 @@ func (m *ContextManager) getContextCollectionStats(contexts []*Context) ([]*Work
 
 		stats := &WorkspaceContextStats{ContextId: context.Id}
 		for _, interval := range intervals {
-			duration := intervalDurationAt(interval, now)
-			if duration <= 0 {
+			if interval == nil {
+				continue
+			}
+			duration, count := contribution(interval)
+			if !count {
 				continue
 			}
 			stats.Duration += duration

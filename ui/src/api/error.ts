@@ -54,6 +54,11 @@ export function hasApiErrorCode(error: unknown, code: string): boolean {
     : false;
 }
 
+export function apiErrorDescription(error: unknown, ...codes: string[]): string | null {
+  const { code, message } = normalizeError(error);
+  return code && codes.includes(code) ? message : null;
+}
+
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   if (!(error instanceof HttpErrorResponse) || failureCount >= maxQueryRetries) {
     return false;
