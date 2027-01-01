@@ -1,3 +1,5 @@
+import { ChartValuesComponent } from './chart-values.component';
+import { WidgetStatusComponent } from './widget-status.component';
 import { DatePipe } from '@angular/common';
 import { Component, computed, input, signal } from '@angular/core';
 import { ChartOptions } from '@tanstack/charts/angular';
@@ -13,43 +15,69 @@ type SeriesResult = Extract<DashboardMetricResult, { kind: 'series' }>;
 
 @Component({
   selector: 'ctx-line-widget',
-  imports: [ChartFrameComponent, DatePipe],
-  host: { class: 'flex min-h-0 flex-1 flex-col gap-3' },
+  imports: [ChartValuesComponent, WidgetStatusComponent, ChartFrameComponent, DatePipe],
+  host: { class: 'flex min-h-0 flex-1 flex-col gap-2' },
   template: `
-    <ctx-chart-frame [chart]="options()" />
-    <p class="min-h-4 text-xs text-muted-foreground" aria-live="polite">
-      @if (focusedBucket(); as index) {
-        {{ result().series.buckets[index.value]?.start | date: 'mediumDate' : result().timeZone }}
-        · {{ pointValue(index.value) }}
-      }
-    </p>
-    @if (widget().properties.showLegend) {
-      <div class="flex flex-wrap gap-3 text-xs">
-        @for (series of result().series.series; track series.key; let i = $index) {
-          <span class="inline-flex items-center gap-1"
-            ><span class="size-2 rounded-full" [style.background]="seriesColor(i)"></span
-            >{{ series.label }}</span
-          >
-        }
-      </div>
-    }
-    @if (widget().properties.showSummary) {
-      <p class="text-xs text-muted-foreground">
-        {{ format(result().series.totalValue) }}
-        total
-        @if (result().series.omittedSeries) {
-          · {{ result().series.omittedSeries }} series omitted
+    @if (result().series.series.length === 0 || result().series.buckets.length === 0) {
+      <ctx-widget-status />
+    } @else if (showTable()) {
+      <ctx-chart-values
+        [heading]="widget().properties.title || 'Line chart'"
+        [columns]="tableColumns()"
+        [rows]="tableRows()"
+      />
+    } @else {
+      <ctx-chart-frame [chart]="options()" />
+      <p class="text-meta text-muted-foreground empty:hidden" aria-live="polite">
+        @if (focusedBucket(); as index) {
+          {{ result().series.buckets[index.value]?.start | date: 'mediumDate' : result().timeZone }}
+          · {{ pointValue(index.value) }}
         }
       </p>
-    }
-    @if (result().series.series.length === 0 || result().series.buckets.length === 0) {
-      <p role="status" class="text-sm text-muted-foreground">No activity in the selected period.</p>
+      @if (widget().properties.showLegend || widget().properties.showSummary) {
+        <footer class="dashboard-widget-footer">
+          @if (widget().properties.showLegend) {
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-meta">
+              @for (series of result().series.series; track series.key; let i = $index) {
+                <span class="inline-flex items-center gap-1.5"
+                  ><span class="size-2 rounded-full" [style.background]="seriesColor(i)"></span
+                  >{{ series.label }}</span
+                >
+              }
+            </div>
+          }
+          @if (widget().properties.showSummary) {
+            <p class="ml-auto">
+              <strong class="font-semibold tabular-nums text-card-foreground">{{
+                format(result().series.totalValue)
+              }}</strong>
+              total
+              @if (result().series.omittedSeries) {
+                · {{ result().series.omittedSeries }} series omitted
+              }
+            </p>
+          }
+        </footer>
+      }
     }
   `,
 })
 export class LineWidgetComponent {
   readonly widget = input.required<LineWidgetDefinition>();
   readonly result = input.required<SeriesResult>();
+  readonly showTable = input(false);
+  readonly tableColumns = computed(() => [
+    'Period',
+    ...this.result().series.series.map((item) => item.label),
+  ]);
+  readonly tableRows = computed(() => {
+    const { series, timeZone } = this.result();
+    const formatter = new Intl.DateTimeFormat(undefined, { timeZone, dateStyle: 'medium' });
+    return series.buckets.map((bucket, i) => [
+      formatter.format(new Date(bucket.start)),
+      ...series.series.map((item) => this.format(item.values[i] ?? null)),
+    ]);
+  });
   readonly editing = input(false);
   readonly focused = signal<ChartPoint | null>(null);
   readonly seriesColor = seriesColor;

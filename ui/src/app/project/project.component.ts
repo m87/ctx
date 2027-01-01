@@ -1,20 +1,24 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { EditRequest } from '../shared/detail-edit-dialog.component';
+import { Component, computed, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideChevronRight,
+  lucideFocus,
   lucideFolder,
   lucidePencil,
   lucideTrash2,
-  lucideX,
 } from '@ng-icons/lucide';
+import { BrnTabs, BrnTabsContent, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
+import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { map } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { ProjectMutations } from '../../api/project/project.mutations';
 import { ProjectQueries } from '../../api/project/project.queries';
+import { ConfirmActionComponent } from '../shared/confirm-action.component';
 import { NameComponent, NameSaveValue } from '../shared/name.component';
 import { QueryErrorStateComponent } from '../shared/query-error-state.component';
 import { SelectProject } from '../sidebar/workspace.state';
@@ -22,14 +26,20 @@ import { LinkifiedTextComponent } from '../shared/linkified-text.component';
 import { colorHash } from '../utils';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { DashboardSlotComponent } from '../dashboard/dashboard-slot.component';
-import { SearchSelectComponent, SearchSelectOption } from '../shared/search-select.component';
+import { ProjectAssignmentDialogComponent } from '../shared/project-assignment-dialog.component';
+import { SearchSelectOption } from '../shared/search-select.component';
 
 const WORKSPACE_ROOT_VALUE = '__workspace_root__';
-type DetailView = 'overview' | 'insights';
 
 @Component({
   selector: 'ctx-project',
   imports: [
+    BrnTabs,
+    BrnTabsList,
+    BrnTabsTrigger,
+    BrnTabsContent,
+    HlmBadge,
+    ConfirmActionComponent,
     NameComponent,
     NgIcon,
     HlmButtonImports,
@@ -38,21 +48,20 @@ type DetailView = 'overview' | 'insights';
     LinkifiedTextComponent,
     DashboardSlotComponent,
     HlmSkeletonImports,
-    SearchSelectComponent,
+    ProjectAssignmentDialogComponent,
   ],
   providers: [
     provideIcons({
       lucideTrash2,
+      lucideFocus,
       lucideFolder,
       lucideChevronRight,
       lucidePencil,
-      lucideX,
     }),
   ],
   template: `
-    <div
-      class="w-full h-full overflow-hidden flex flex-col items-start justify-start p-4 md:p-6 gap-5 relative"
-    >
+    <ctx-confirm-action />
+    <div class="ui-pane @container gap-4 overflow-y-auto p-4 md:gap-5 md:p-6">
       @if (showProjectError()) {
         <ctx-query-error-state
           class="flex-1 min-h-0"
@@ -87,9 +96,9 @@ type DetailView = 'overview' | 'insights';
           </div>
         </div>
       } @else if (project(); as currentProject) {
-        <div class="w-full flex flex-col md:flex-row justify-between items-start gap-4">
+        <div class="ui-page-header shrink-0 flex-row items-start gap-2 px-0 sm:items-start">
           <ctx-name
-            class="w-full min-w-0"
+            class="min-w-0 flex-1"
             label="Project"
             [name]="currentProject.name"
             [showDescription]="false"
@@ -98,11 +107,11 @@ type DetailView = 'overview' | 'insights';
             (save)="saveProjectName($event)"
           ></ctx-name>
 
-          <div class="flex items-center gap-2 w-full md:w-auto flex-nowrap md:pt-5">
+          <div class="flex items-center pt-5">
             <button
               hlmBtn
               variant="destructive"
-              class="size-9 p-0 text-xs"
+              size="icon"
               aria-label="Delete project"
               title="Delete"
               [disabled]="deleteProjectMutation.isPending()"
@@ -113,220 +122,173 @@ type DetailView = 'overview' | 'insights';
           </div>
         </div>
 
-        <div class="ui-tablist shrink-0" role="tablist" aria-label="Project view">
-          <button
-            type="button"
-            id="project-overview-tab"
-            class="ui-tab"
-            role="tab"
-            aria-controls="project-view-panel"
-            [attr.aria-selected]="detailView() === 'overview'"
-            (click)="detailView.set('overview')"
+        <div brnTabs="overview" #tabs="brnTabs" class="flex w-full flex-col gap-4">
+          <div class="ui-tablist" brnTabsList aria-label="Project view">
+            <button brnTabsTrigger="overview" class="ui-tab">Overview</button>
+            <button brnTabsTrigger="insights" class="ui-tab">Insights</button>
+          </div>
+          <div
+            brnTabsContent="overview"
+            class="flex w-full flex-col gap-4 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            Overview
-          </button>
-          <button
-            type="button"
-            id="project-insights-tab"
-            class="ui-tab"
-            role="tab"
-            aria-controls="project-view-panel"
-            [attr.aria-selected]="detailView() === 'insights'"
-            (click)="detailView.set('insights')"
-          >
-            Insights
-          </button>
-        </div>
-
-        <div
-          id="project-view-panel"
-          class="w-full flex-1 min-h-0 flex flex-col gap-5"
-          role="tabpanel"
-          [attr.aria-labelledby]="
-            detailView() === 'overview' ? 'project-overview-tab' : 'project-insights-tab'
-          "
-        >
-          @if (detailView() === 'overview') {
-            @if (editingParentAssignment()) {
-              <div class="w-full rounded-lg border bg-card p-3">
-                <label
-                  for="parent-project-search"
-                  class="text-meta font-semibold text-muted-foreground flex items-center gap-2 uppercase"
-                >
-                  Parent project
-                </label>
-                <div class="mt-2 flex items-start gap-2">
-                  <ctx-search-select
-                    class="min-w-0 flex-1"
-                    inputId="parent-project-search"
-                    ariaLabel="Parent project"
-                    searchPlaceholder="Search projects…"
-                    emptyText="No matching projects"
-                    [options]="parentProjectSelectOptions()"
-                    [value]="currentProject.parentId ?? workspaceRootValue"
-                    [disabled]="updateProjectMutation.isPending()"
-                    (selectionChange)="assignParentProject($event)"
-                  ></ctx-search-select>
-                  <button
-                    type="button"
-                    class="flex size-9 shrink-0 items-center justify-center rounded-md border text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                    aria-label="Cancel parent project assignment"
-                    title="Cancel"
-                    [disabled]="updateProjectMutation.isPending()"
-                    (click)="editingParentAssignment.set(false)"
-                  >
-                    <ng-icon name="lucideX"></ng-icon>
-                  </button>
+            @if (tabs.activeTab() === 'overview') {
+              @if (currentProject.parentId && allProjectsQuery.isLoading()) {
+                <hlm-skeleton class="h-16 w-full"></hlm-skeleton>
+              } @else if (parentProject(); as parent) {
+                <div class="tracking-list">
+                  <div class="tracking-row tracking-detail">
+                    <a
+                      class="tracking-link"
+                      [routerLink]="['/project', parent.id]"
+                      [attr.aria-label]="parent.name"
+                      (click)="selectProject(parent.id)"
+                    ></a>
+                    <span class="tracking-symbol"><ng-icon name="lucideFolder" /></span>
+                    <ctx-name
+                      class="min-w-0 flex-1"
+                      label="Parent project"
+                      [name]="parent.name"
+                      [showDescription]="false"
+                      [readonly]="true"
+                      [compact]="true"
+                    ></ctx-name>
+                    <button
+                      type="button"
+                      hlmBtn
+                      variant="outline"
+                      size="icon-sm"
+                      class="relative"
+                      aria-label="Change parent project"
+                      title="Change parent project"
+                      aria-haspopup="dialog"
+                      (click)="assignment.open()"
+                    >
+                      <ng-icon name="lucidePencil"></ng-icon>
+                    </button>
+                    <ng-icon
+                      name="lucideChevronRight"
+                      class="text-sm shrink-0 text-muted-foreground/70"
+                    ></ng-icon>
+                  </div>
                 </div>
-              </div>
-            } @else if (currentProject.parentId && allProjectsQuery.isLoading()) {
-              <hlm-skeleton class="h-16 w-full"></hlm-skeleton>
-            } @else if (parentProject(); as parent) {
-              <div
-                class="w-full flex items-center gap-3 rounded-lg border bg-card p-3 cursor-pointer hover:bg-muted/30 transition-colors"
-                [routerLink]="['/project', parent.id]"
-                role="link"
-                tabindex="0"
-                (click)="selectProject(parent.id)"
-              >
-                <ctx-name
-                  class="min-w-0 flex-1"
-                  label="Parent project"
-                  [name]="parent.name"
-                  [showDescription]="false"
-                  [readonly]="true"
-                  [compact]="true"
-                  [accentColor]="itemColor(parent.id)"
-                ></ctx-name>
+              } @else {
                 <button
                   type="button"
-                  class="size-8 shrink-0 rounded-md border text-muted-foreground hover:text-foreground hover:bg-muted/60 flex items-center justify-center"
-                  aria-label="Change parent project"
-                  title="Change parent project"
-                  (click)="startParentAssignmentEdit($event)"
+                  class="ui-add-slot w-fit px-3"
+                  aria-haspopup="dialog"
+                  (click)="assignment.open()"
                 >
-                  <ng-icon name="lucidePencil"></ng-icon>
+                  <ng-icon name="lucideFolder"></ng-icon>
+                  <span>Assign parent project</span>
                 </button>
-                <ng-icon
-                  name="lucideChevronRight"
-                  class="text-sm shrink-0 text-muted-foreground/70"
-                ></ng-icon>
-              </div>
-            } @else {
-              <button
-                type="button"
-                class="ui-add-slot h-9 w-auto px-3"
-                (click)="editingParentAssignment.set(true)"
-              >
-                <ng-icon name="lucideFolder"></ng-icon>
-                <span>Assign parent project</span>
-              </button>
-            }
+              }
 
-            <div class="w-full flex-1 min-h-0 overflow-auto pr-1 pb-2">
-              <section>
-                <div
-                  class="text-meta uppercase tracking-label text-muted-foreground font-semibold mb-2"
-                >
-                  Subprojects
-                </div>
-                @if (projectSubprojectsQuery.isLoading()) {
-                  <div class="flex flex-col gap-2" role="status">
-                    <span class="sr-only">Loading subprojects</span>
-                    @for (item of listSkeletonItems; track item) {
-                      <hlm-skeleton class="h-12 w-full"></hlm-skeleton>
-                    }
-                  </div>
-                } @else if ((projectSubprojectsQuery.data() ?? []).length > 0) {
-                  <div class="flex flex-col gap-2">
-                    @for (subproject of projectSubprojectsQuery.data() ?? []; track subproject.id) {
-                      <div
-                        class="block cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/30 transition-colors"
-                        [routerLink]="['/project', subproject.id]"
-                        role="link"
-                        tabindex="0"
-                        (click)="selectProject(subproject.id)"
-                      >
-                        <div class="flex items-center gap-2">
-                          <ng-icon
-                            name="lucideFolder"
-                            class="text-sm shrink-0"
-                            [style.color]="itemColor(subproject.id)"
-                          ></ng-icon>
-                          <span class="text-sm font-medium min-w-0 flex-1 truncate">
-                            <ctx-linkified-text [text]="subproject.name" />
-                          </span>
-                          <ng-icon
-                            name="lucideChevronRight"
-                            class="text-sm shrink-0 text-muted-foreground/70"
-                          ></ng-icon>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                } @else {
-                  <p class="text-xs text-muted-foreground">No subprojects.</p>
-                }
-              </section>
-
-              <section class="mt-6">
-                <div
-                  class="text-meta uppercase tracking-label text-muted-foreground font-semibold mb-2"
-                >
-                  Contexts
-                </div>
-                @if (projectContextsQuery.isLoading()) {
-                  <div class="flex flex-col gap-2" role="status">
-                    <span class="sr-only">Loading project contexts</span>
-                    @for (item of listSkeletonItems; track item) {
-                      <hlm-skeleton class="h-12 w-full"></hlm-skeleton>
-                    }
-                  </div>
-                } @else if ((projectContextsQuery.data() ?? []).length > 0) {
-                  <div class="flex flex-col gap-2">
-                    @for (context of projectContextsQuery.data() ?? []; track context.id) {
-                      <div
-                        class="block cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/30 transition-colors"
-                        [routerLink]="['/context', context.id]"
-                        role="link"
-                        tabindex="0"
-                      >
-                        <div class="flex items-center gap-2">
-                          <span
-                            class="w-2 h-2 rounded-sm shrink-0"
-                            [style.background-color]="itemColor(context.id)"
-                          ></span>
-                          <span class="text-sm font-medium min-w-0 flex-1 truncate">
-                            <ctx-linkified-text [text]="context.name" [values]="context" />
-                          </span>
-                          @if (context.archived) {
-                            <span
-                              class="text-caption font-medium rounded border px-1.5 py-0.5 text-muted-foreground"
-                            >
-                              Archived
+              <div class="flex w-full flex-col gap-5 pb-2">
+                <section>
+                  <div class="ui-section-label mb-2">Subprojects</div>
+                  @if (projectSubprojectsQuery.isLoading()) {
+                    <div class="flex flex-col gap-2" role="status">
+                      <span class="sr-only">Loading subprojects</span>
+                      @for (item of listSkeletonItems; track item) {
+                        <hlm-skeleton class="h-12 w-full"></hlm-skeleton>
+                      }
+                    </div>
+                  } @else if ((projectSubprojectsQuery.data() ?? []).length > 0) {
+                    <div class="tracking-list">
+                      @for (
+                        subproject of projectSubprojectsQuery.data() ?? [];
+                        track subproject.id
+                      ) {
+                        <div class="tracking-row tracking-detail">
+                          <a
+                            class="tracking-link"
+                            [routerLink]="['/project', subproject.id]"
+                            [attr.aria-label]="subproject.name"
+                            (click)="selectProject(subproject.id)"
+                          ></a>
+                          <div class="flex min-w-0 flex-1 items-center gap-3">
+                            <span class="tracking-symbol"><ng-icon name="lucideFolder" /></span>
+                            <span class="font-medium min-w-0 flex-1 truncate">
+                              <ctx-linkified-text [text]="subproject.name" />
                             </span>
-                          }
-                          <ng-icon
-                            name="lucideChevronRight"
-                            class="text-sm shrink-0 text-muted-foreground/70"
-                          ></ng-icon>
+                            <ng-icon
+                              name="lucideChevronRight"
+                              class="text-sm shrink-0 text-muted-foreground/70"
+                            ></ng-icon>
+                          </div>
                         </div>
-                      </div>
-                    }
-                  </div>
-                } @else {
-                  <p class="text-xs text-muted-foreground">No contexts.</p>
-                }
-              </section>
-            </div>
-          } @else {
-            <ctx-dashboard-slot
-              [workspaceId]="currentProject.workspaceId"
-              type="project"
-              [scope]="{ projectId: currentProject.id }"
-            />
-          }
+                      }
+                    </div>
+                  } @else {
+                    <p class="ui-empty-state">No subprojects.</p>
+                  }
+                </section>
+
+                <section>
+                  <div class="ui-section-label mb-2">Contexts</div>
+                  @if (projectContextsQuery.isLoading()) {
+                    <div class="flex flex-col gap-2" role="status">
+                      <span class="sr-only">Loading project contexts</span>
+                      @for (item of listSkeletonItems; track item) {
+                        <hlm-skeleton class="h-12 w-full"></hlm-skeleton>
+                      }
+                    </div>
+                  } @else if ((projectContextsQuery.data() ?? []).length > 0) {
+                    <div class="tracking-list">
+                      @for (context of projectContextsQuery.data() ?? []; track context.id) {
+                        <div class="tracking-row tracking-detail">
+                          <a
+                            class="tracking-link"
+                            [routerLink]="['/context', context.id]"
+                            [attr.aria-label]="context.name"
+                          ></a>
+                          <div class="flex min-w-0 flex-1 items-center gap-3">
+                            <span class="tracking-symbol"><ng-icon name="lucideFocus" /></span>
+                            <span class="font-medium min-w-0 flex-1 truncate">
+                              <ctx-linkified-text [text]="context.name" [values]="context" />
+                            </span>
+                            @if (context.archived) {
+                              <span hlmBadge variant="outline" class="text-muted-foreground">
+                                Archived
+                              </span>
+                            }
+                            <ng-icon
+                              name="lucideChevronRight"
+                              class="text-sm shrink-0 text-muted-foreground/70"
+                            ></ng-icon>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <p class="ui-empty-state">No contexts.</p>
+                  }
+                </section>
+              </div>
+            }
+          </div>
+          <div
+            brnTabsContent="insights"
+            class="w-full rounded-lg focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            @if (tabs.activeTab() === 'insights') {
+              <ctx-dashboard-slot
+                [workspaceId]="currentProject.workspaceId"
+                type="project"
+                [scope]="{ projectId: currentProject.id }"
+              />
+            }
+          </div>
         </div>
+        <ctx-project-assignment-dialog
+          #assignment
+          title="Assign parent project"
+          [subject]="currentProject.name"
+          inputId="parent-project-search"
+          [options]="parentProjectSelectOptions()"
+          [current]="currentProject.parentId || workspaceRootValue"
+          (save)="assignParentProject($event)"
+        />
       }
     </div>
   `,
@@ -342,7 +304,7 @@ type DetailView = 'overview' | 'insights';
 })
 export class ProjectComponent {
   readonly listSkeletonItems = [0, 1, 2];
-  readonly detailView = signal<DetailView>('overview');
+  private readonly confirm = viewChild.required(ConfirmActionComponent);
   private readonly projectQueries = inject(ProjectQueries);
   private readonly projectMutations = inject(ProjectMutations);
   private readonly activeRoute = inject(ActivatedRoute);
@@ -365,7 +327,7 @@ export class ProjectComponent {
   readonly deleteProjectMutation = injectMutation(() => this.projectMutations.delete());
   readonly projectContextsQuery = injectQuery(() => this.projectQueries.contexts(this.projectId()));
   readonly projectSubprojectsQuery = injectQuery(() =>
-    this.projectQueries.subprojects(this.projectId(), this.selectedWorkspaceId()),
+    this.projectQueries.subprojects(this.projectId(), this.projectWorkspaceId()),
   );
   readonly project = computed(() => this.projectDetailsQuery.data() ?? null);
   readonly parentProject = computed(() => {
@@ -412,7 +374,6 @@ export class ProjectComponent {
       color: colorHash(project.id),
     })),
   ]);
-  readonly editingParentAssignment = signal(false);
   readonly workspaceRootValue = WORKSPACE_ROOT_VALUE;
   readonly showProjectError = computed(
     () =>
@@ -420,49 +381,45 @@ export class ProjectComponent {
       (this.projectDetailsQuery.isError() || this.projectDetailsQuery.isPaused()),
   );
 
-  saveProjectName(value: NameSaveValue): void {
+  saveProjectName({ value, ...callbacks }: EditRequest<NameSaveValue>): void {
     const project = this.project();
     if (!project) {
+      callbacks.onError();
       return;
     }
 
-    this.updateProjectMutation.mutate({
-      ...project,
-      name: value.name,
-    });
-  }
-
-  startParentAssignmentEdit(event: MouseEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.editingParentAssignment.set(true);
-  }
-
-  assignParentProject(selectedValue: string): void {
-    const project = this.project();
-    if (!project) {
-      return;
-    }
-
-    const parentId = selectedValue === WORKSPACE_ROOT_VALUE ? '' : selectedValue;
     this.updateProjectMutation.mutate(
       {
         ...project,
-        parentId: parentId || undefined,
+        name: value.name,
       },
-      {
-        onSuccess: () => this.editingParentAssignment.set(false),
-      },
+      callbacks,
     );
   }
 
-  deleteProject(): void {
+  assignParentProject({ value, ...callbacks }: EditRequest<string>): void {
+    const project = this.project();
+    if (!project || !this.parentProjectSelectOptions().some((option) => option.value === value)) {
+      callbacks.onError();
+      return;
+    }
+
+    this.updateProjectMutation.mutate(
+      { ...project, parentId: value === WORKSPACE_ROOT_VALUE ? undefined : value },
+      callbacks,
+    );
+  }
+
+  async deleteProject(): Promise<void> {
     const project = this.project();
     if (!project) {
       return;
     }
 
-    if (!window.confirm(`Delete project "${project.name}"?`)) {
+    if (
+      !(await this.confirm().ask(`Delete project "${project.name}"?`, 'Delete')) ||
+      this.project()?.id !== project.id
+    ) {
       return;
     }
 
@@ -477,10 +434,6 @@ export class ProjectComponent {
 
   selectProject(projectId: string): void {
     this.store.dispatch(new SelectProject(projectId));
-  }
-
-  itemColor(id: string): string {
-    return colorHash(id);
   }
 
   retryProject(): void {

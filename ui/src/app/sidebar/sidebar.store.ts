@@ -1,4 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 @Injectable({ providedIn: 'root' })
 export class SidebarStore {
@@ -7,6 +9,20 @@ export class SidebarStore {
 
   readonly collapsed = this._collapsed.asReadonly();
   readonly mobileOpen = this._mobileOpen.asReadonly();
+
+  private readonly viewport = toSignal(
+    inject(BreakpointObserver).observe('(max-width: 63.999rem)'),
+    { requireSync: true },
+  );
+  readonly compact = computed(() =>
+    this.viewport().matches ? !this.mobileOpen() : this.collapsed(),
+  );
+  readonly overlay = computed(() => this.viewport().matches && this.mobileOpen());
+
+  toggleNavigation(): void {
+    if (this.viewport().matches) this.toggleMobile();
+    else this.toggle();
+  }
 
   toggle(): void {
     this._collapsed.update((collapsed) => !collapsed);

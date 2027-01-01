@@ -1,3 +1,5 @@
+import { provideBrnTooltipDefaultOptions } from '@spartan-ng/brain/tooltip';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/common';
 import { Component, effect, inject } from '@angular/core';
 import { injectQuery } from '@tanstack/angular-query-experimental';
@@ -14,39 +16,41 @@ const themeKey = 'client.general.theme';
 
 @Component({
   selector: 'ctx-root',
-  imports: [HeaderComponent, SidebarComponent, MainComponent, HlmToaster],
+  providers: [
+    provideBrnTooltipDefaultOptions({
+      tooltipContentClasses:
+        'max-w-64 rounded-md border border-border/70 bg-popover text-popover-foreground px-2.5 py-1.5 text-xs shadow-sm wrap-anywhere',
+      arrowClasses: () => 'hidden',
+    }),
+  ],
+  imports: [CdkTrapFocus, HeaderComponent, SidebarComponent, MainComponent, HlmToaster],
   template: `
-    <div class="flex justify-center w-full h-dvh bg-background text-foreground">
-      <div class="w-full h-full flex flex-col">
-        <ctx-header></ctx-header>
-        <div class="relative flex flex-1 min-h-0" [class.sidebar-collapsed]="sidebar.collapsed()">
-          <div
-            class="md:hidden absolute inset-0 bg-black/40 z-30 transition-opacity"
-            [class.opacity-100]="sidebar.mobileOpen()"
-            [class.opacity-0]="!sidebar.mobileOpen()"
-            [class.pointer-events-none]="!sidebar.mobileOpen()"
-            (click)="sidebar.closeMobile()"
-          ></div>
-
-          <div
-            class="md:hidden absolute left-0 top-0 bottom-0 z-40 w-64 border-r bg-card transition-transform duration-200"
-            [class.translate-x-0]="sidebar.mobileOpen()"
-            [class.-translate-x-full]="!sidebar.mobileOpen()"
-          >
-            <ctx-sidebar></ctx-sidebar>
-          </div>
-
-          <div
-            class="hidden md:block w-60 h-full border-r bg-card/40 sidebar-collapsed:w-16 transition-all duration-200"
-          >
-            <ctx-sidebar></ctx-sidebar>
-          </div>
-          <div class="flex-1 flex flex-col h-full min-h-0">
-            <main class="w-full flex-1 min-h-0">
-              <ctx-main class="w-full"></ctx-main>
-            </main>
-          </div>
-        </div>
+    <div
+      class="flex h-dvh bg-background text-foreground has-[ctx-editor]:[&>aside]:hidden has-[ctx-editor]:[&_ctx-header]:hidden has-[ctx-editor]:[&_ctx-timeline]:hidden"
+      [class.sidebar-collapsed]="sidebar.compact()"
+    >
+      @if (sidebar.overlay()) {
+        <button
+          type="button"
+          class="absolute inset-0 z-30 bg-foreground/30 dark:bg-background/65"
+          aria-label="Close navigation"
+          tabindex="-1"
+          (click)="sidebar.closeMobile()"
+        ></button>
+      }
+      <aside
+        class="z-40 w-[min(21rem,calc(100vw-3rem))] shrink-0 border-r bg-sidebar text-sidebar-foreground sidebar-collapsed:w-12 md:sidebar-collapsed:w-14 lg:w-66 lg:sidebar-collapsed:w-14"
+        [class.absolute]="sidebar.overlay()"
+        [class.inset-y-0]="sidebar.overlay()"
+        [cdkTrapFocus]="sidebar.overlay()"
+        (keydown.escape)="sidebar.closeMobile()"
+        aria-label="Time tracker"
+      >
+        <ctx-sidebar />
+      </aside>
+      <div class="ui-pane min-w-0" [class.ml-12]="sidebar.overlay()" [inert]="sidebar.overlay()">
+        <ctx-header />
+        <main class="min-h-0 flex-1"><ctx-main /></main>
       </div>
     </div>
     <hlm-toaster />

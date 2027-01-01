@@ -1,4 +1,8 @@
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { HlmBadge } from '@spartan-ng/helm/badge';
+import { ConfirmActionComponent } from '../shared/confirm-action.component';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucidePencil, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { Store } from '@ngxs/store';
@@ -18,43 +22,39 @@ type LinkRuleEdit = {
 
 @Component({
   selector: 'ctx-sidebar-settings-link-rules-section',
-  imports: [NgIcon],
+  imports: [HlmBadge, ConfirmActionComponent, HlmInputImports, HlmButton, NgIcon],
   providers: [provideIcons({ lucideCheck, lucidePencil, lucideTrash2, lucideX })],
   template: `
-    <div class="space-y-6">
+    <ctx-confirm-action />
+    <div class="space-y-4">
       <div class="space-y-1.5">
         <div class="flex items-center gap-2">
-          <div class="text-foreground font-medium text-lead">Link rules</div>
-          <span
-            class="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-caption font-medium uppercase tracking-label text-muted-foreground"
-          >
+          <div class="text-card-foreground text-sm font-semibold">Link rules</div>
+          <span hlmBadge variant="outline" class="text-meta text-muted-foreground">
             Workspace
           </span>
         </div>
-        <div class="text-dense sm:text-sm">
+        <div class="text-dense">
           Turn matching text into links by pairing a regular expression with a link template.
         </div>
       </div>
 
-      <button
-        type="button"
-        class="h-10 rounded-md border px-4 text-sm font-medium text-foreground hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-50"
-        [disabled]="!canAddRule()"
-        (click)="addRule()"
-      >
+      <button type="button" hlmBtn variant="outline" [disabled]="!canAddRule()" (click)="addRule()">
         Add link rule
       </button>
 
       <div class="space-y-3">
         @for (rule of linkRules(); track $index; let index = $index) {
-          <div class="rounded-lg border p-4">
+          <div class="ui-surface">
             <div class="mb-3 flex items-center justify-between gap-3">
               <div class="font-medium text-foreground">Rule {{ index + 1 }}</div>
               <div class="flex items-center gap-1">
                 @if (isEditingRule(rule.regexp)) {
                   <button
                     type="button"
-                    class="h-8 w-8 rounded-md text-foreground hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center"
+                    hlmBtn
+                    size="icon-sm"
+                    variant="ghost"
                     [attr.aria-label]="'Save rule ' + (index + 1)"
                     title="Save"
                     [disabled]="!canSaveRule()"
@@ -64,7 +64,9 @@ type LinkRuleEdit = {
                   </button>
                   <button
                     type="button"
-                    class="h-8 w-8 rounded-md text-muted-foreground hover:bg-muted/60 flex items-center justify-center"
+                    hlmBtn
+                    size="icon-sm"
+                    variant="ghost"
                     [attr.aria-label]="'Cancel editing rule ' + (index + 1)"
                     title="Cancel"
                     (click)="cancelEdit()"
@@ -74,7 +76,9 @@ type LinkRuleEdit = {
                 } @else {
                   <button
                     type="button"
-                    class="h-8 w-8 rounded-md text-foreground hover:bg-muted/60 flex items-center justify-center"
+                    hlmBtn
+                    size="icon-sm"
+                    variant="ghost"
                     [attr.aria-label]="'Edit rule ' + (index + 1)"
                     title="Edit"
                     [disabled]="editingRule() !== null || isSaving()"
@@ -84,7 +88,9 @@ type LinkRuleEdit = {
                   </button>
                   <button
                     type="button"
-                    class="h-8 w-8 rounded-md text-destructive hover:bg-destructive/10 flex items-center justify-center"
+                    hlmBtn
+                    size="icon-sm"
+                    variant="destructive"
                     [attr.aria-label]="'Remove rule ' + (index + 1)"
                     title="Remove"
                     [disabled]="editingRule() !== null || isSaving()"
@@ -100,8 +106,9 @@ type LinkRuleEdit = {
               <label class="space-y-1.5 text-dense">
                 <span class="font-medium text-foreground">RegExp</span>
                 <input
+                  hlmInput
                   type="text"
-                  class="h-10 w-full rounded-md border border-border bg-background px-3 text-foreground placeholder:text-muted-foreground"
+                  class="w-full bg-background text-foreground"
                   placeholder="([A-Z]{3})"
                   [value]="getRuleFieldValue(rule, 'regexp')"
                   [disabled]="!isEditingRule(rule.regexp)"
@@ -112,8 +119,9 @@ type LinkRuleEdit = {
               <label class="space-y-1.5 text-dense">
                 <span class="font-medium text-foreground">Link</span>
                 <input
+                  hlmInput
                   type="text"
-                  class="h-10 w-full rounded-md border border-border bg-background px-3 text-foreground placeholder:text-muted-foreground"
+                  class="w-full bg-background text-foreground"
                   placeholder="https://example.test/$1?name=$&#123;name&#125;"
                   [value]="getRuleFieldValue(rule, 'link')"
                   [disabled]="!isEditingRule(rule.regexp)"
@@ -260,11 +268,14 @@ export class SidebarSettingsLinkRulesSectionComponent {
     this.editingRule.set(null);
   }
 
-  removeRule(regexp: string): void {
+  readonly confirm = viewChild.required(ConfirmActionComponent);
+
+  async removeRule(regexp: string): Promise<void> {
     if (this.editingRule() !== null || this.isSaving()) {
       return;
     }
 
+    if (!(await this.confirm().ask(`Delete link rule "${regexp}"?`, 'Delete'))) return;
     this.linkRules.update((rules) => rules.filter((rule) => rule.regexp !== regexp));
     this.patchWorkspaceProperties();
   }

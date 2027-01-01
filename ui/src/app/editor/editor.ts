@@ -1,4 +1,12 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -187,12 +195,15 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
   template: `
     <div class="fixed inset-0 z-50 flex h-dvh min-h-0 flex-col bg-background text-foreground">
       <header
-        class="flex min-h-12 shrink-0 flex-wrap items-center gap-y-2 border-b bg-card/70 px-3 py-2 sm:flex-nowrap"
+        class="flex min-h-15 shrink-0 flex-wrap items-center gap-y-2 border-b bg-card text-card-foreground px-3 py-2 sm:flex-nowrap"
       >
-        <div class="flex min-w-0 items-center gap-2">
+        <div class="flex w-full min-w-0 items-center gap-2 sm:w-auto">
           <a
             routerLink="/"
-            class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            hlmBtn
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground"
             aria-label="Back to application"
             title="Back to application"
           >
@@ -203,21 +214,22 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
 
           <div class="flex min-w-0 items-center gap-2 pl-1">
             <ng-icon name="lucideGanttChart" class="shrink-0 text-primary"></ng-icon>
-            <span class="font-semibold tracking-tight text-primary">Ctx</span>
-            <span class="text-muted-foreground">/</span>
+            <span class="hidden font-semibold tracking-tight text-primary sm:inline">Ctx</span>
+            <span class="hidden text-muted-foreground sm:inline">/</span>
             <span class="truncate text-sm font-medium">Editor</span>
           </div>
 
-          <div class="ml-1 h-5 w-px bg-border"></div>
+          <div class="ml-1 hidden h-5 w-px bg-border sm:block"></div>
 
           <ctx-sidebar-workspace-select
-            class="ml-1 hidden w-48 md:block"
+            class="ml-auto w-36 min-w-0 sm:ml-1 md:w-48"
           ></ctx-sidebar-workspace-select>
         </div>
 
-        <div class="ml-auto flex min-w-0 items-center gap-2 sm:shrink-0 sm:pl-4">
+        <div class="ml-auto flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:pl-4">
           <ctx-search-dropdown-select
-            class="w-36 sm:w-56"
+            class="min-w-0 flex-1 sm:w-36 sm:flex-initial md:w-56"
+            panelWidth="max(100%, min(16rem, calc(100vw - 1.5rem)))"
             inputId="editor-dashboard"
             ariaLabel="Dashboard"
             placeholder="Select dashboard…"
@@ -242,9 +254,9 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
             <ng-icon name="lucidePlus"></ng-icon>
           </button>
 
-          @if (activeDashboard()) {
+          @if (dashboardEditing() || activeDashboard()) {
             @if (dashboardEditing()) {
-              <div class="ui-action-bar">
+              <div class="ui-action-bar shrink-0">
                 <button
                   hlmBtn
                   type="button"
@@ -260,9 +272,8 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
                 <button
                   hlmBtn
                   type="button"
-                  variant="ghost"
+                  variant="destructive"
                   size="icon-sm"
-                  class="text-destructive"
                   aria-label="Delete dashboard"
                   title="Delete dashboard"
                   [disabled]="updateDashboardMutation.isPending()"
@@ -313,21 +324,19 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
         </div>
       </header>
       @if (updateDashboardMutation.isError()) {
-        <p class="px-3 py-2 text-sm text-destructive" role="alert">
+        <p class="ui-notice ui-notice-destructive text-destructive m-3" role="alert">
           {{ updateErrorDescription() ?? 'Save failed' }}
         </p>
       }
 
       <div class="flex min-h-0 flex-1">
         <aside
-          class="hidden w-60 shrink-0 flex-col border-r bg-sidebar md:flex"
+          class="hidden w-60 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground md:flex"
           aria-label="Editor tools"
         >
           <section class="flex min-h-0 flex-1 flex-col border-b" aria-label="Query">
             <div class="flex items-center justify-between gap-2 border-b px-3 py-2">
-              <div class="text-meta font-semibold uppercase tracking-label text-muted-foreground">
-                Query
-              </div>
+              <div class="ui-section-label">Query</div>
 
               <hlm-dialog>
                 <button
@@ -393,7 +402,7 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
             <div class="flex flex-1 items-start gap-3 overflow-y-auto bg-background/40 p-3">
               <div class="font-mono text-xs text-muted-foreground/50" aria-hidden="true">1</div>
               <div
-                class="min-w-0 whitespace-pre-wrap break-words font-mono text-xs text-foreground"
+                class="min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-xs text-foreground"
               >
                 @if (dashboardEditing()) {
                   <textarea
@@ -431,7 +440,8 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
         </aside>
 
         <main
-          class="flex min-w-0 flex-1 flex-col items-center overflow-auto bg-muted p-3 dark:bg-background sm:p-6"
+          class="flex min-w-0 flex-1 flex-col items-center overflow-auto bg-muted/40 p-3 sm:p-6"
+          [class.dashboard-grid-empty]="!dashboardEditing() && !dashboardWidgets().length"
         >
           @if (dashboardDefinitionError()) {
             <div class="ui-notice ui-notice-destructive mb-3" role="alert">
@@ -503,7 +513,34 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
               </section>
             }
           }
-          <div class="w-full max-w-[1000px] overflow-x-auto">
+          @if (
+            !dashboardEditing() &&
+            !dashboardWidgets().length &&
+            !dashboardsQuery.isLoading() &&
+            !dashboardDefinitionError()
+          ) {
+            <div
+              class="my-auto flex flex-col items-center gap-3 rounded-xl border border-border/70 bg-card p-5 text-center text-card-foreground shadow-xs"
+            >
+              @if (activeDashboard()) {
+                <p class="text-sm font-medium">This dashboard has no widgets yet.</p>
+                <button hlmBtn type="button" (click)="startDashboardEditing()">
+                  <ng-icon name="lucidePencil"></ng-icon> Edit dashboard
+                </button>
+              } @else if (selectedWorkspaceId()) {
+                <p class="text-sm font-medium">No dashboards in this workspace</p>
+                <button hlmBtn type="button" (click)="openCreateDashboardDialog()">
+                  <ng-icon name="lucidePlus"></ng-icon> Create a dashboard
+                </button>
+              } @else {
+                <p class="text-sm text-muted-foreground">Select a workspace to get started.</p>
+              }
+            </div>
+          }
+          <div
+            class="w-full max-w-[1000px] shrink-0 overflow-auto"
+            [class.dashboard-canvas-viewport]="dashboardEditing()"
+          >
             <ctx-dashboard-canvas
               #dashboardCanvas
               [widgets]="dashboardWidgets()"
@@ -526,7 +563,7 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
           }
           @if (dashboardEditing()) {
             <section
-              class="mt-4 w-full max-w-[1000px] rounded-xl border border-border/65 bg-sidebar lg:hidden"
+              class="mt-3 w-full max-w-[1000px] shrink-0 overflow-hidden rounded-xl border border-border/70 bg-card text-card-foreground shadow-xs lg:hidden"
               aria-label="Widget tools"
             >
               <ctx-widget-palette
@@ -552,46 +589,19 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
           }
         </main>
 
-        <aside
-          class="hidden w-72 shrink-0 flex-col border-l bg-sidebar lg:flex"
-          aria-label="Widget tools"
-        >
-          <section class="flex shrink-0 flex-col border-b" aria-label="Widgets">
-            <div class="border-b px-3 py-3">
-              <div class="text-meta font-semibold uppercase tracking-label text-muted-foreground">
-                Widgets
-              </div>
-            </div>
-
-            @if (dashboardEditing()) {
-              <ctx-widget-palette
-                [overCanvas]="dashboardCanvas.palettePreviewVisible()"
-                [disabled]="updateDashboardMutation.isPending()"
-                (widgetAdded)="addWidget($event)"
-                (dragStarted)="dashboardCanvas.startPaletteDrag($event)"
-                (dragMoved)="dashboardCanvas.movePaletteDrag($event)"
-                (dragEnded)="dashboardCanvas.finishPaletteDrag($event)"
-              ></ctx-widget-palette>
-            } @else {
-              <div class="flex flex-1 items-center justify-center p-5">
-                <div class="text-center text-xs text-muted-foreground">
-                  {{
-                    dashboardWidgets().length
-                      ? 'Widget catalog is available in edit mode.'
-                      : 'No widgets yet'
-                  }}
-                </div>
-              </div>
-            }
-          </section>
-
-          <section class="flex min-h-0 flex-1 flex-col" aria-label="Properties">
-            <div class="border-b px-3 py-3">
-              <div class="text-meta font-semibold uppercase tracking-label text-muted-foreground">
-                Properties
-              </div>
-            </div>
-
+        @if (dashboardEditing()) {
+          <aside
+            class="hidden w-72 shrink-0 flex-col overflow-y-auto border-l bg-sidebar text-sidebar-foreground lg:flex"
+            aria-label="Widget tools"
+          >
+            <ctx-widget-palette
+              [overCanvas]="dashboardCanvas.palettePreviewVisible()"
+              [disabled]="updateDashboardMutation.isPending()"
+              (widgetAdded)="addWidget($event)"
+              (dragStarted)="dashboardCanvas.startPaletteDrag($event)"
+              (dragMoved)="dashboardCanvas.movePaletteDrag($event)"
+              (dragEnded)="dashboardCanvas.finishPaletteDrag($event)"
+            ></ctx-widget-palette>
             @if (selectedWidget(); as widget) {
               <ctx-widget-properties
                 [widget]="widget"
@@ -605,12 +615,15 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
                 (deleteRequested)="deleteWidget(widget.id)"
               ></ctx-widget-properties>
             } @else {
-              <div class="flex flex-1 items-center justify-center p-5">
-                <div class="text-center text-xs text-muted-foreground">Nothing selected</div>
+              <div
+                class="flex flex-1 flex-col items-center gap-2 border-t border-border/70 px-6 py-8 text-center"
+              >
+                <ng-icon name="lucideSettings2" class="text-xl text-muted-foreground" />
+                <p class="text-xs text-muted-foreground">Select a widget to edit its properties.</p>
               </div>
             }
-          </section>
-        </aside>
+          </aside>
+        }
       </div>
 
       <hlm-alert-dialog
@@ -640,7 +653,7 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
         [disableClose]="dashboardMutationPending()"
         (closed)="closeDashboardDialog()"
       >
-        <hlm-dialog-content *brnDialogContent>
+        <hlm-dialog-content *brnDialogContent class="ui-dialog-form">
           <div hlmDialogHeader>
             <h2 hlmDialogTitle>{{ dashboardDialogTitle() }}</h2>
             <p hlmDialogDescription>
@@ -654,7 +667,11 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
             </p>
           </div>
 
-          <div class="grid gap-4 py-2">
+          <form
+            id="dashboard-form"
+            class="grid gap-4"
+            (submit)="$event.preventDefault(); saveDashboard()"
+          >
             <div class="ui-field">
               <label hlmLabel for="dashboard-name">Name</label>
               <input
@@ -689,12 +706,13 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
               <select
                 id="dashboard-period"
                 class="ui-select-trigger w-full"
-                [value]="dashboardFormPeriod()"
                 [disabled]="dashboardMutationPending()"
                 (change)="setDashboardFormPeriod($event)"
               >
                 @for (period of periods; track period.id) {
-                  <option [value]="period.id">{{ period.label }}</option>
+                  <option [value]="period.id" [selected]="dashboardFormPeriod() === period.id">
+                    {{ period.label }}
+                  </option>
                 }
               </select>
             </div>
@@ -740,7 +758,7 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
                 {{ createErrorDescription() ?? 'Could not save the dashboard. Please try again.' }}
               </p>
             }
-          </div>
+          </form>
 
           <div hlmDialogFooter>
             <button
@@ -754,10 +772,9 @@ export function queryPreviewSummary(result: ContextQueryResult | undefined): str
             </button>
             <button
               hlmBtn
-              type="button"
-              variant="outline"
+              type="submit"
+              form="dashboard-form"
               [disabled]="!dashboardFormValid() || dashboardMutationPending()"
-              (click)="saveDashboard()"
             >
               @if (dashboardMutationPending()) {
                 Saving…
@@ -951,6 +968,12 @@ export class EditorComponent {
     this.pendingWidgetDelete.set(null);
   });
 
+  private readonly closeCreatedDashboardDialog = afterRenderEffect(() => {
+    if (this.dashboardDialogMode() === 'create' && this.dashboardEditing()) {
+      this.closeDashboardDialog();
+    }
+  });
+
   private readonly openRequestedDashboard = effect(() => {
     const dashboard = this.requestedDashboardQuery.data();
     if (
@@ -967,6 +990,7 @@ export class EditorComponent {
   });
 
   private readonly selectAvailableDashboard = effect(() => {
+    if (this.dashboardEditing()) return;
     const dashboards = this.dashboards();
     const activeDashboardId = this.activeDashboardId();
     if (!dashboards.some((dashboard) => dashboard.id === activeDashboardId)) {
@@ -1077,6 +1101,7 @@ export class EditorComponent {
     this.resetDashboardMutations();
     this.dashboardFormName.set('');
     this.dashboardFormType.set('custom');
+    this.dashboardFormPeriod.set('this_week');
     this.dashboardFormActive.set(true);
     this.dashboardDialogContentMode.set('create');
     this.dashboardDialogMode.set('create');
@@ -1231,8 +1256,11 @@ export class EditorComponent {
 
     this.createDashboardMutation.mutate(input, {
       onSuccess: (dashboard) => {
+        if (this.selectedWorkspaceId() !== workspaceId || this.dashboardDialogMode() !== 'create')
+          return;
         this.activeDashboardId.set(dashboard.id);
-        this.dashboardDialogMode.set(null);
+        this.dashboardDraft.set(dashboard);
+        this.selectedWidgetId.set(null);
       },
     });
   }

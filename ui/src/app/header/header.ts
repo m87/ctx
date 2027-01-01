@@ -1,20 +1,25 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  viewChild,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideCalendar,
-  lucideCalendarCheck,
   lucideClock3,
   lucideFolder,
-  lucideGanttChart,
   lucideHistory,
-  lucideListFilter,
-  lucidePanelLeft,
   lucidePause,
   lucidePlus,
   lucideSearch,
   lucideX,
 } from '@ng-icons/lucide';
+import { HlmKbd } from '@spartan-ng/helm/kbd';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { SidebarStore } from '../sidebar/sidebar.store';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -28,12 +33,9 @@ import {
 import { ContextQueries } from '../../api/context/context.queries';
 import { ContextMutations } from '../../api/context/context.mutations';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { HlmDatePicker, HlmDatePickerTrigger } from '@spartan-ng/helm/date-picker';
-import { DateTime } from 'luxon';
 import { catchError, filter, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import { ProjectQueries } from '../../api/project/project.queries';
 import { Project } from '../../api/project/project.service';
-import { SettingsQueries } from '../../api/settings/settings.queries';
 import { Store } from '@ngxs/store';
 import { WorkspaceState } from '../sidebar/workspace.state';
 import { IntervalQueries } from '../../api/interval/interval.queries';
@@ -41,650 +43,371 @@ import { TimeZoneService } from '../shared/time-zone.service';
 import { SearchProjectBadgeComponent } from './search-project-badge.component';
 import { parseProjectPicker } from './search-project-picker';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { formatHeaderDate, headerDateToLocalDate } from './header-date';
-
-const firstDayKey = 'client.general.firstDay';
 
 @Component({
   selector: 'ctx-header',
   imports: [
     NgIcon,
     HlmInputImports,
+    HlmKbd,
     HlmButtonImports,
     RouterLink,
-    HlmDatePicker,
-    HlmDatePickerTrigger,
     SearchProjectBadgeComponent,
     HlmSkeletonImports,
   ],
   providers: [
     provideIcons({
-      lucideGanttChart,
       lucideSearch,
-      lucideCalendar,
-      lucideCalendarCheck,
-      lucidePanelLeft,
       lucidePause,
       lucideX,
       lucidePlus,
       lucideClock3,
       lucideHistory,
       lucideFolder,
-      lucideListFilter,
     }),
   ],
+  host: {
+    '(document:keydown.control.k)': 'focusSearch($event)',
+    '(document:keydown.meta.k)': 'focusSearch($event)',
+  },
   template: `
-    <div class="w-full border-b bg-card/70">
-      <div class="w-full h-12 flex items-center justify-between px-3 gap-2">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="gap-2 flex items-center shrink-0">
-            <button
-              hlmBtn
-              variant="ghost"
-              class="md:hidden h-8 w-8 px-0"
-              (click)="sidebar.toggleMobile()"
-              aria-label="Toggle sidebar"
-            >
-              <ng-icon name="lucidePanelLeft"></ng-icon>
-            </button>
-            <ng-icon name="lucideGanttChart" class="cursor-pointer text-primary"></ng-icon>
-            <span class="font-semibold tracking-tight text-primary">Ctx</span>
-          </div>
-
-          <div class="relative hidden md:flex flex-1 max-w-xl w-xl items-center gap-1.5">
-            <input
-              hlmInput
-              type="text"
-              placeholder="Search or create new context; use #project"
-              class="h-8 min-w-0 flex-1 rounded-md border border-foreground/25 bg-background px-3 text-xs shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20"
-              [value]="searchTerm()"
-              (input)="onSearchInput($event)"
-              (focus)="onSearchFocus()"
-              (blur)="onSearchBlur()"
-              (keydown)="onSearchKeydown($event)"
-            />
-
-            @if (showSuggestions()) {
-              <div
-                class="absolute top-9 left-0 right-[2.375rem] z-30 border rounded-md bg-popover text-popover-foreground shadow-sm p-1 max-h-72 overflow-auto origin-top animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200"
-              >
-                @if (projectCreationSuggestion(); as project) {
-                  <button
-                    type="button"
-                    class="ui-add-slot rounded-sm mb-1"
-                    [class.bg-muted]="activeSuggestionIndex() === 0"
-                    [class.text-foreground]="activeSuggestionIndex() === 0"
-                    [class.text-muted-foreground]="activeSuggestionIndex() !== 0"
-                    (mouseenter)="setActiveSuggestionIndex(0)"
-                    (mousedown)="createContextFromTerm(searchTerm().trim(), project)"
-                  >
-                    <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
-                    <span class="min-w-0 flex-1 truncate font-medium">{{
-                      searchTerm().trim()
-                    }}</span>
-                    <span
-                      class="max-w-40 shrink-0 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary"
-                    >
-                      <ng-icon name="lucideFolder" class="shrink-0 text-caption"></ng-icon>
-                      <span class="truncate">{{ project.name }}</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    class="ui-add-slot rounded-sm mb-1"
-                    [class.bg-muted]="activeSuggestionIndex() === 1"
-                    [class.text-foreground]="activeSuggestionIndex() === 1"
-                    [class.text-muted-foreground]="activeSuggestionIndex() !== 1"
-                    (mouseenter)="setActiveSuggestionIndex(1)"
-                    (mousedown)="createContextFromTerm(searchTerm().trim(), null)"
-                  >
-                    <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
-                    <span class="min-w-0 flex-1 truncate font-medium">{{
-                      searchTerm().trim()
-                    }}</span>
-                    <span class="shrink-0 text-caption text-muted-foreground">Workspace</span>
-                  </button>
-                } @else if (!projectPickerMode()) {
-                  <button
-                    type="button"
-                    class="ui-add-slot rounded-sm mb-1"
-                    [class.bg-muted]="activeSuggestionIndex() === 0"
-                    [class.text-foreground]="activeSuggestionIndex() === 0"
-                    [class.text-muted-foreground]="activeSuggestionIndex() !== 0"
-                    (mouseenter)="setActiveSuggestionIndex(0)"
-                    (mousedown)="createContextFromTerm(searchTerm().trim(), null)"
-                  >
-                    <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
-                    <span class="min-w-0 flex-1 truncate font-medium">{{
-                      searchTerm().trim()
-                    }}</span>
-                    <span class="shrink-0 text-caption text-muted-foreground">Workspace</span>
-                  </button>
-                }
-
-                @if (matchedProjects().length > 0) {
-                  <div
-                    class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
-                  >
-                    Project for context
-                  </div>
-                }
-                @for (project of matchedProjects(); track project.id) {
-                  <button
-                    type="button"
-                    class="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 rounded-sm text-xs hover:bg-muted"
-                    [class.bg-muted]="
-                      activeSuggestionIndex() === projectSuggestionIndex(project.id)
-                    "
-                    [class.text-foreground]="
-                      activeSuggestionIndex() === projectSuggestionIndex(project.id)
-                    "
-                    [class.text-muted-foreground]="
-                      activeSuggestionIndex() !== projectSuggestionIndex(project.id)
-                    "
-                    (mouseenter)="setActiveSuggestionIndex(projectSuggestionIndex(project.id))"
-                    (mousedown)="selectProjectSuggestion($event, project)"
-                  >
-                    <span class="min-w-0 flex items-center gap-1.5">
-                      <ng-icon name="lucideFolder" class="shrink-0 text-meta"></ng-icon>
-                      <span class="truncate">{{ project.name }}</span>
-                    </span>
-                    <span class="shrink-0 text-caption text-muted-foreground">Project</span>
-                  </button>
-                }
-
-                @if (dayMatchedContexts().length > 0) {
-                  <div
-                    class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
-                  >
-                    {{ daySectionLabel() }}
-                  </div>
-                }
-                @for (context of dayMatchedContexts(); track context.id) {
-                  <button
-                    type="button"
-                    class="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 rounded-sm text-xs hover:bg-muted"
-                    [class.bg-muted]="activeSuggestionIndex() === suggestionIndex(context.id)"
-                    [class.text-foreground]="
-                      activeSuggestionIndex() === suggestionIndex(context.id)
-                    "
-                    [class.text-muted-foreground]="
-                      activeSuggestionIndex() !== suggestionIndex(context.id)
-                    "
-                    (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
-                    (mousedown)="selectContext(context)"
-                  >
-                    <span class="truncate">{{ context.name }}</span>
-                    <span
-                      class="shrink-0 text-caption text-muted-foreground/80 flex items-center gap-2"
-                    >
-                      @if (context.project; as project) {
-                        <ctx-search-project-badge [project]="project" />
-                      }
-                      @if (contextTodayDuration(context.id); as todayDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideClock3" class="text-caption"></ng-icon>
-                          {{ todayDuration }}
-                        </span>
-                      }
-                      @if (contextTotalDuration(context.id); as totalDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
-                          {{ totalDuration }}
-                        </span>
-                      }
-                    </span>
-                  </button>
-                }
-
-                @if (otherMatchedContexts().length > 0) {
-                  <div class="my-1 border-t border-border/70"></div>
-                }
-                @for (context of otherMatchedContexts(); track context.id) {
-                  <button
-                    type="button"
-                    class="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 rounded-sm text-xs hover:bg-muted"
-                    [class.bg-muted]="activeSuggestionIndex() === suggestionIndex(context.id)"
-                    [class.text-foreground]="
-                      activeSuggestionIndex() === suggestionIndex(context.id)
-                    "
-                    [class.text-muted-foreground]="
-                      activeSuggestionIndex() !== suggestionIndex(context.id)
-                    "
-                    (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
-                    (mousedown)="selectContext(context)"
-                  >
-                    <span class="truncate">{{ context.name }}</span>
-                    <span
-                      class="shrink-0 text-caption text-muted-foreground/80 flex items-center gap-2"
-                    >
-                      @if (context.project; as project) {
-                        <ctx-search-project-badge [project]="project" />
-                      }
-                      @if (contextTodayDuration(context.id); as todayDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideClock3" class="text-caption"></ng-icon>
-                          {{ todayDuration }}
-                        </span>
-                      }
-                      @if (contextTotalDuration(context.id); as totalDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
-                          {{ totalDuration }}
-                        </span>
-                      }
-                    </span>
-                  </button>
-                }
-
-                @if (archivedMatchedContexts().length > 0) {
-                  <div class="my-1 border-t border-border/70"></div>
-                  <div
-                    class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
-                  >
-                    Archived
-                  </div>
-                }
-                @for (context of archivedMatchedContexts(); track context.id) {
-                  <button
-                    type="button"
-                    class="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 rounded-sm text-xs hover:bg-muted"
-                    [class.bg-muted]="activeSuggestionIndex() === suggestionIndex(context.id)"
-                    [class.text-foreground]="
-                      activeSuggestionIndex() === suggestionIndex(context.id)
-                    "
-                    [class.text-muted-foreground]="
-                      activeSuggestionIndex() !== suggestionIndex(context.id)
-                    "
-                    (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
-                    (mousedown)="openContext(context)"
-                  >
-                    <span class="truncate">{{ context.name }}</span>
-                    <span
-                      class="shrink-0 text-caption text-muted-foreground/80 flex items-center gap-2"
-                    >
-                      @if (context.project; as project) {
-                        <ctx-search-project-badge [project]="project" />
-                      }
-                      <span class="rounded-sm border px-1 py-0.5 leading-none">Archived</span>
-                      @if (contextTotalDuration(context.id); as totalDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
-                          {{ totalDuration }}
-                        </span>
-                      }
-                    </span>
-                  </button>
-                }
-              </div>
-            }
-            <a
-              hlmBtn
-              variant="outline"
-              class="h-8 w-8 px-0"
-              routerLink="/query"
-              aria-label="Advanced search"
-              title="Advanced search"
-            >
-              <ng-icon name="lucideListFilter"></ng-icon>
-            </a>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 shrink-0">
-          <button
-            hlmBtn
-            variant="outline"
-            class="h-8 w-8 px-0 md:hidden"
-            (click)="openMobileSearch()"
-            [class.hidden]="mobileSearchOpen()"
-            aria-label="Open search"
-          >
-            <ng-icon name="lucideSearch"></ng-icon>
-          </button>
-          <a
-            hlmBtn
-            variant="outline"
-            class="h-8 w-8 px-0 md:hidden"
-            routerLink="/query"
-            aria-label="Advanced search"
-            title="Advanced search"
-          >
-            <ng-icon name="lucideListFilter"></ng-icon>
-          </a>
-
-          @if (activeContextQuery.isLoading()) {
-            <hlm-skeleton class="h-8 w-28 rounded-lg sm:w-40"></hlm-skeleton>
-          } @else if (activeContextName()) {
-            <div
-              class="flex h-8 min-w-0 max-w-28 items-stretch overflow-hidden rounded-lg border border-success/30 bg-success/10 shadow-xs sm:max-w-44"
-            >
-              <div class="flex min-w-0 flex-1 items-center gap-2 px-2.5">
-                <span class="size-2 shrink-0 rounded-full bg-success" aria-hidden="true"></span>
-                <span class="truncate text-xs font-semibold text-foreground">
-                  {{ activeContextName() }}
-                </span>
-              </div>
-              <button
-                type="button"
-                class="flex w-8 shrink-0 items-center justify-center border-l border-success/20 text-success transition-colors hover:bg-success/10 focus-visible:bg-success/10 focus-visible:outline-none"
-                [disabled]="freeContextMutation.isPending()"
-                [attr.aria-busy]="freeContextMutation.isPending()"
-                (click)="stopContext()"
-                aria-label="Stop active context"
-              >
-                @if (freeContextMutation.isPending()) {
-                  <span
-                    class="size-3.5 rounded-full border-2 border-current border-t-transparent animate-spin"
-                    aria-hidden="true"
-                  ></span>
-                } @else {
-                  <ng-icon name="lucidePause" class="text-xs"></ng-icon>
-                }
-              </button>
-            </div>
-          } @else {
-            <div
-              class="flex h-8 max-w-24 items-center gap-2 rounded-lg border border-dashed border-border/90 bg-muted/20 px-2.5 shadow-xs sm:max-w-none"
-            >
-              <span
-                class="size-2 shrink-0 rounded-full border border-muted-foreground/60"
-                aria-hidden="true"
-              ></span>
-              <span class="truncate text-xs font-medium text-muted-foreground">
-                <span class="sm:hidden">No context</span>
-                <span class="hidden sm:inline">No active context</span>
-              </span>
-            </div>
-          }
-
+    <header
+      class="relative flex h-13 items-center justify-between gap-2 border-b bg-card px-3.5 text-card-foreground md:h-15 md:gap-3 md:px-7"
+    >
+      <button
+        hlmBtn
+        variant="outline"
+        size="icon-sm"
+        class="md:hidden"
+        aria-label="Open search"
+        (click)="focusSearch()"
+      >
+        <ng-icon name="lucideSearch" />
+      </button>
+      <div
+        class="absolute inset-x-3 top-full z-30 mt-1 flex-1 items-center rounded-lg max-md:shadow-sm md:relative md:inset-auto md:mt-0 md:flex md:max-w-120"
+        [class.hidden]="!mobileSearchOpen()"
+      >
+        <ng-icon
+          name="lucideSearch"
+          class="absolute left-3 top-2.5 text-base text-muted-foreground pointer-events-none"
+        />
+        <input
+          hlmInput
+          #searchInput
+          type="text"
+          placeholder="Search or create context…"
+          aria-label="Search or create context"
+          aria-keyshortcuts="Control+k Meta+k"
+          role="combobox"
+          aria-autocomplete="list"
+          autocomplete="off"
+          [attr.aria-expanded]="showSuggestions()"
+          [attr.aria-controls]="showSuggestions() ? 'context-suggestions' : null"
+          [attr.aria-activedescendant]="
+            activeSuggestionIndex() >= 0 ? 'suggestion-' + activeSuggestionIndex() : null
+          "
+          class="h-9 w-full min-w-0 bg-background pl-9 pr-10 text-dense text-foreground md:pr-16"
+          [value]="searchTerm()"
+          (input)="onSearchInput($event)"
+          (focus)="onSearchFocus()"
+          (blur)="onSearchBlur()"
+          (keydown)="onSearchKeydown($event)"
+        />
+        <kbd hlmKbd class="absolute right-2 hidden text-meta md:inline-flex">Ctrl K</kbd>
+        <button
+          hlmBtn
+          variant="ghost"
+          size="icon-sm"
+          class="absolute top-0.5 right-1 md:hidden"
+          (click)="closeMobileSearch()"
+          aria-label="Close search"
+        >
+          <ng-icon name="lucideX" />
+        </button>
+        @if (showSuggestions()) {
           <div
-            class="inline-flex h-8 items-stretch overflow-hidden rounded-md border border-border/80"
-            role="group"
-            aria-label="Date navigation"
+            id="context-suggestions"
+            role="listbox"
+            aria-label="Context suggestions"
+            class="ui-panel ui-panel-list absolute top-full inset-x-0 mt-1 max-h-72 overflow-y-auto"
           >
-            <hlm-date-picker
-              align="end"
-              class="h-full w-auto"
-              [autoCloseOnSelect]="true"
-              [defaultFocusedDate]="selectedDateValue()"
-              [weekStartsOn]="weekStartsOn()"
-              (dateChange)="navigateToDate($event)"
-            >
-              <hlm-date-picker-trigger
-                buttonId="header-date-picker-trigger"
-                variant="ghost"
-                class="h-full w-auto [&>button]:m-px [&>button]:h-7 [&>button]:w-auto [&>button]:min-w-8 [&>button]:rounded-none [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-2.5 [&>button]:text-foreground [&>button]:shadow-none [&>button:hover]:bg-muted/40 [&>button:hover]:text-foreground [&>button:focus-visible]:bg-muted/40 [&>button:focus-visible]:ring-1 [&>button:focus-visible]:ring-inset [&>button:focus-visible]:ring-offset-0 dark:[&>button]:bg-transparent dark:[&>button:hover]:bg-muted/40"
-                aria-label="Select date"
-                [showTrigger]="false"
-              >
-                <span class="flex items-center gap-2 text-xs text-foreground">
-                  <ng-icon name="lucideCalendar" class="shrink-0 text-muted-foreground"></ng-icon>
-                  <span class="hidden whitespace-nowrap sm:inline">{{ selectedDateLabel() }}</span>
-                </span>
-              </hlm-date-picker-trigger>
-            </hlm-date-picker>
-            @if (!isTodaySelected()) {
+            @if (projectCreationSuggestion(); as project) {
               <button
-                hlmBtn
-                variant="ghost"
                 type="button"
-                class="hidden h-full w-8 rounded-none border-0 bg-transparent px-0 text-muted-foreground shadow-none hover:bg-muted/40 hover:text-muted-foreground dark:bg-transparent dark:hover:bg-muted/40 sm:inline-flex"
-                (click)="navigateToToday()"
-                aria-label="Go to today"
-                title="Today"
+                tabindex="-1"
+                role="option"
+                class="ui-option text-xs mb-1"
+                [id]="'suggestion-' + 0"
+                [attr.aria-selected]="activeSuggestionIndex() === 0"
+                [class.is-selected]="activeSuggestionIndex() === 0"
+                [class.text-foreground]="activeSuggestionIndex() === 0"
+                [class.text-muted-foreground]="activeSuggestionIndex() !== 0"
+                (mouseenter)="setActiveSuggestionIndex(0)"
+                (mousedown)="$event.preventDefault()"
+                (click)="createContextFromTerm(searchTerm().trim(), project)"
               >
-                <ng-icon name="lucideCalendarCheck" class="text-xs"></ng-icon>
+                <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
+                <span class="min-w-0 flex-1 truncate font-medium">{{ searchTerm().trim() }}</span>
+                <span
+                  class="max-w-40 shrink-0 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary"
+                >
+                  <ng-icon name="lucideFolder" class="shrink-0 text-caption"></ng-icon>
+                  <span class="truncate">{{ project.name }}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                tabindex="-1"
+                role="option"
+                class="ui-option text-xs mb-1"
+                [id]="'suggestion-' + 1"
+                [attr.aria-selected]="activeSuggestionIndex() === 1"
+                [class.is-selected]="activeSuggestionIndex() === 1"
+                [class.text-foreground]="activeSuggestionIndex() === 1"
+                [class.text-muted-foreground]="activeSuggestionIndex() !== 1"
+                (mouseenter)="setActiveSuggestionIndex(1)"
+                (mousedown)="$event.preventDefault()"
+                (click)="createContextFromTerm(searchTerm().trim(), null)"
+              >
+                <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
+                <span class="min-w-0 flex-1 truncate font-medium">{{ searchTerm().trim() }}</span>
+                <span class="shrink-0 text-caption text-muted-foreground">Workspace</span>
+              </button>
+            } @else if (!projectPickerMode()) {
+              <button
+                type="button"
+                tabindex="-1"
+                role="option"
+                class="ui-option text-xs mb-1"
+                [id]="'suggestion-' + 0"
+                [attr.aria-selected]="activeSuggestionIndex() === 0"
+                [class.is-selected]="activeSuggestionIndex() === 0"
+                [class.text-foreground]="activeSuggestionIndex() === 0"
+                [class.text-muted-foreground]="activeSuggestionIndex() !== 0"
+                (mouseenter)="setActiveSuggestionIndex(0)"
+                (mousedown)="$event.preventDefault()"
+                (click)="createContextFromTerm(searchTerm().trim(), null)"
+              >
+                <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
+                <span class="min-w-0 flex-1 truncate font-medium">{{ searchTerm().trim() }}</span>
+                <span class="shrink-0 text-caption text-muted-foreground">Workspace</span>
+              </button>
+            }
+
+            @if (matchedProjects().length > 0) {
+              <div
+                class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
+              >
+                Project for context
+              </div>
+            }
+            @for (project of matchedProjects(); track project.id) {
+              <button
+                type="button"
+                tabindex="-1"
+                role="option"
+                class="ui-option flex-wrap justify-between gap-1 text-xs sm:flex-nowrap sm:gap-3"
+                [id]="'suggestion-' + projectSuggestionIndex(project.id)"
+                [attr.aria-selected]="
+                  activeSuggestionIndex() === projectSuggestionIndex(project.id)
+                "
+                [class.is-selected]="activeSuggestionIndex() === projectSuggestionIndex(project.id)"
+                [class.text-foreground]="
+                  activeSuggestionIndex() === projectSuggestionIndex(project.id)
+                "
+                [class.text-muted-foreground]="
+                  activeSuggestionIndex() !== projectSuggestionIndex(project.id)
+                "
+                (mouseenter)="setActiveSuggestionIndex(projectSuggestionIndex(project.id))"
+                (mousedown)="$event.preventDefault()"
+                (click)="selectProjectSuggestion($event, project)"
+              >
+                <span class="min-w-0 flex items-center gap-1.5">
+                  <ng-icon name="lucideFolder" class="shrink-0 text-meta"></ng-icon>
+                  <span class="truncate">{{ project.name }}</span>
+                </span>
+                <span class="shrink-0 text-caption text-muted-foreground">Project</span>
+              </button>
+            }
+
+            @if (dayMatchedContexts().length > 0) {
+              <div
+                class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
+              >
+                {{ daySectionLabel() }}
+              </div>
+            }
+            @for (context of dayMatchedContexts(); track context.id) {
+              <button
+                type="button"
+                tabindex="-1"
+                role="option"
+                class="ui-option flex-wrap justify-between gap-1 text-xs sm:flex-nowrap sm:gap-3"
+                [id]="'suggestion-' + suggestionIndex(context.id)"
+                [attr.aria-selected]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.is-selected]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.text-foreground]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.text-muted-foreground]="
+                  activeSuggestionIndex() !== suggestionIndex(context.id)
+                "
+                (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
+                (mousedown)="$event.preventDefault()"
+                (click)="selectContext(context)"
+              >
+                <span class="truncate">{{ context.name }}</span>
+                <span
+                  class="flex max-w-full items-center gap-2 text-caption text-muted-foreground sm:shrink-0"
+                >
+                  @if (context.project; as project) {
+                    <ctx-search-project-badge [project]="project" />
+                  }
+                  @if (contextTodayDuration(context.id); as todayDuration) {
+                    <span class="inline-flex items-center gap-1">
+                      <ng-icon name="lucideClock3" class="text-caption"></ng-icon>
+                      {{ todayDuration }}
+                    </span>
+                  }
+                  @if (contextTotalDuration(context.id); as totalDuration) {
+                    <span class="inline-flex items-center gap-1">
+                      <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
+                      {{ totalDuration }}
+                    </span>
+                  }
+                </span>
+              </button>
+            }
+
+            @if (otherMatchedContexts().length > 0) {
+              <div class="my-1 border-t border-border/70"></div>
+            }
+            @for (context of otherMatchedContexts(); track context.id) {
+              <button
+                type="button"
+                tabindex="-1"
+                role="option"
+                class="ui-option flex-wrap justify-between gap-1 text-xs sm:flex-nowrap sm:gap-3"
+                [id]="'suggestion-' + suggestionIndex(context.id)"
+                [attr.aria-selected]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.is-selected]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.text-foreground]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.text-muted-foreground]="
+                  activeSuggestionIndex() !== suggestionIndex(context.id)
+                "
+                (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
+                (mousedown)="$event.preventDefault()"
+                (click)="selectContext(context)"
+              >
+                <span class="truncate">{{ context.name }}</span>
+                <span
+                  class="flex max-w-full items-center gap-2 text-caption text-muted-foreground sm:shrink-0"
+                >
+                  @if (context.project; as project) {
+                    <ctx-search-project-badge [project]="project" />
+                  }
+                  @if (contextTodayDuration(context.id); as todayDuration) {
+                    <span class="inline-flex items-center gap-1">
+                      <ng-icon name="lucideClock3" class="text-caption"></ng-icon>
+                      {{ todayDuration }}
+                    </span>
+                  }
+                  @if (contextTotalDuration(context.id); as totalDuration) {
+                    <span class="inline-flex items-center gap-1">
+                      <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
+                      {{ totalDuration }}
+                    </span>
+                  }
+                </span>
+              </button>
+            }
+
+            @if (archivedMatchedContexts().length > 0) {
+              <div class="my-1 border-t border-border/70"></div>
+              <div
+                class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
+              >
+                Archived
+              </div>
+            }
+            @for (context of archivedMatchedContexts(); track context.id) {
+              <button
+                type="button"
+                tabindex="-1"
+                role="option"
+                class="ui-option flex-wrap justify-between gap-1 text-xs sm:flex-nowrap sm:gap-3"
+                [id]="'suggestion-' + suggestionIndex(context.id)"
+                [attr.aria-selected]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.is-selected]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.text-foreground]="activeSuggestionIndex() === suggestionIndex(context.id)"
+                [class.text-muted-foreground]="
+                  activeSuggestionIndex() !== suggestionIndex(context.id)
+                "
+                (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
+                (mousedown)="$event.preventDefault()"
+                (click)="openContext(context)"
+              >
+                <span class="truncate">{{ context.name }}</span>
+                <span
+                  class="flex max-w-full items-center gap-2 text-caption text-muted-foreground sm:shrink-0"
+                >
+                  @if (context.project; as project) {
+                    <ctx-search-project-badge [project]="project" />
+                  }
+                  <span class="rounded-sm border px-1 py-0.5 leading-none">Archived</span>
+                  @if (contextTotalDuration(context.id); as totalDuration) {
+                    <span class="inline-flex items-center gap-1">
+                      <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
+                      {{ totalDuration }}
+                    </span>
+                  }
+                </span>
               </button>
             }
           </div>
-        </div>
-      </div>
+        }
 
-      @if (mobileSearchOpen()) {
-        <div class="md:hidden px-3 pb-2">
-          <div class="relative">
-            <input
-              hlmInput
-              type="text"
-              placeholder="Search or create new context; use #project"
-              class="h-8 w-full rounded-md border border-foreground/25 bg-background px-3 pr-9 text-xs shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20"
-              [value]="searchTerm()"
-              (input)="onSearchInput($event)"
-              (focus)="onSearchFocus()"
-              (blur)="onSearchBlur()"
-              (keydown)="onSearchKeydown($event)"
-            />
+        @if (searchFocused() && !searchTerm().trim()) {
+          <p class="ui-panel absolute top-full inset-x-0 mt-1.5 p-3 text-xs">
+            Enter a name to start tracking. Add #project to choose a project.
+          </p>
+        }
+      </div>
+      <div class="flex min-w-0 items-center gap-2 md:ml-auto md:gap-3">
+        @if (activeContextQuery.isLoading()) {
+          <hlm-skeleton class="h-8 w-24 rounded-lg" />
+        } @else if (activeContextQuery.data(); as active) {
+          <div
+            class="flex h-8.5 min-w-0 max-w-72 items-stretch rounded-lg border border-success/30 bg-success/5 text-success"
+          >
+            <a
+              class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-3 text-xs font-semibold"
+              [routerLink]="['/context', active.id]"
+            >
+              <span class="size-2 shrink-0 rounded-full bg-success" aria-hidden="true"></span>
+              <span class="truncate">{{ active.name }}</span>
+            </a>
             <button
               hlmBtn
               variant="ghost"
-              class="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 px-0"
-              (click)="closeMobileSearch()"
-              aria-label="Close search"
+              size="icon-sm"
+              class="rounded-l-none border-l border-success/25 hover:bg-success/10 hover:text-success"
+              [disabled]="freeContextMutation.isPending()"
+              [attr.aria-busy]="freeContextMutation.isPending()"
+              (click)="stopContext()"
+              aria-label="Stop active context"
             >
-              <ng-icon name="lucideX"></ng-icon>
+              <ng-icon name="lucidePause" />
             </button>
-
-            @if (showSuggestions()) {
-              <div
-                class="absolute top-9 left-0 right-0 z-30 border rounded-md bg-popover text-popover-foreground shadow-sm p-1 max-h-72 overflow-auto origin-top animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200"
-              >
-                @if (projectCreationSuggestion(); as project) {
-                  <button
-                    type="button"
-                    class="ui-add-slot rounded-sm mb-1"
-                    [class.bg-muted]="activeSuggestionIndex() === 0"
-                    [class.text-foreground]="activeSuggestionIndex() === 0"
-                    [class.text-muted-foreground]="activeSuggestionIndex() !== 0"
-                    (mouseenter)="setActiveSuggestionIndex(0)"
-                    (mousedown)="createContextFromTerm(searchTerm().trim(), project)"
-                  >
-                    <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
-                    <span class="min-w-0 flex-1 truncate font-medium">{{
-                      searchTerm().trim()
-                    }}</span>
-                    <span
-                      class="max-w-32 shrink-0 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary"
-                    >
-                      <ng-icon name="lucideFolder" class="shrink-0 text-caption"></ng-icon>
-                      <span class="truncate">{{ project.name }}</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    class="ui-add-slot rounded-sm mb-1"
-                    [class.bg-muted]="activeSuggestionIndex() === 1"
-                    [class.text-foreground]="activeSuggestionIndex() === 1"
-                    [class.text-muted-foreground]="activeSuggestionIndex() !== 1"
-                    (mouseenter)="setActiveSuggestionIndex(1)"
-                    (mousedown)="createContextFromTerm(searchTerm().trim(), null)"
-                  >
-                    <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
-                    <span class="min-w-0 flex-1 truncate font-medium">{{
-                      searchTerm().trim()
-                    }}</span>
-                    <span class="shrink-0 text-caption text-muted-foreground">Workspace</span>
-                  </button>
-                } @else if (!projectPickerMode()) {
-                  <button
-                    type="button"
-                    class="ui-add-slot rounded-sm mb-1"
-                    [class.bg-muted]="activeSuggestionIndex() === 0"
-                    [class.text-foreground]="activeSuggestionIndex() === 0"
-                    [class.text-muted-foreground]="activeSuggestionIndex() !== 0"
-                    (mouseenter)="setActiveSuggestionIndex(0)"
-                    (mousedown)="createContextFromTerm(searchTerm().trim(), null)"
-                  >
-                    <ng-icon name="lucidePlus" class="text-xs shrink-0"></ng-icon>
-                    <span class="min-w-0 flex-1 truncate font-medium">{{
-                      searchTerm().trim()
-                    }}</span>
-                    <span class="shrink-0 text-caption text-muted-foreground">Workspace</span>
-                  </button>
-                }
-
-                @if (matchedProjects().length > 0) {
-                  <div
-                    class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
-                  >
-                    Project for context
-                  </div>
-                }
-                @for (project of matchedProjects(); track project.id) {
-                  <button
-                    type="button"
-                    class="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 rounded-sm text-xs hover:bg-muted"
-                    [class.bg-muted]="
-                      activeSuggestionIndex() === projectSuggestionIndex(project.id)
-                    "
-                    [class.text-foreground]="
-                      activeSuggestionIndex() === projectSuggestionIndex(project.id)
-                    "
-                    [class.text-muted-foreground]="
-                      activeSuggestionIndex() !== projectSuggestionIndex(project.id)
-                    "
-                    (mouseenter)="setActiveSuggestionIndex(projectSuggestionIndex(project.id))"
-                    (mousedown)="selectProjectSuggestion($event, project)"
-                  >
-                    <span class="min-w-0 flex items-center gap-1.5">
-                      <ng-icon name="lucideFolder" class="shrink-0 text-meta"></ng-icon>
-                      <span class="truncate">{{ project.name }}</span>
-                    </span>
-                    <span class="shrink-0 text-caption text-muted-foreground">Project</span>
-                  </button>
-                }
-
-                @if (dayMatchedContexts().length > 0) {
-                  <div
-                    class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
-                  >
-                    {{ daySectionLabel() }}
-                  </div>
-                }
-                @for (context of dayMatchedContexts(); track context.id) {
-                  <button
-                    type="button"
-                    class="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 rounded-sm text-xs hover:bg-muted"
-                    [class.bg-muted]="activeSuggestionIndex() === suggestionIndex(context.id)"
-                    [class.text-foreground]="
-                      activeSuggestionIndex() === suggestionIndex(context.id)
-                    "
-                    [class.text-muted-foreground]="
-                      activeSuggestionIndex() !== suggestionIndex(context.id)
-                    "
-                    (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
-                    (mousedown)="selectContext(context)"
-                  >
-                    <span class="truncate">{{ context.name }}</span>
-                    <span
-                      class="shrink-0 text-caption text-muted-foreground/80 flex items-center gap-2"
-                    >
-                      @if (context.project; as project) {
-                        <ctx-search-project-badge [project]="project" />
-                      }
-                      @if (contextTodayDuration(context.id); as todayDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideClock3" class="text-caption"></ng-icon>
-                          {{ todayDuration }}
-                        </span>
-                      }
-                      @if (contextTotalDuration(context.id); as totalDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
-                          {{ totalDuration }}
-                        </span>
-                      }
-                    </span>
-                  </button>
-                }
-
-                @if (otherMatchedContexts().length > 0) {
-                  <div class="my-1 border-t border-border/70"></div>
-                }
-                @for (context of otherMatchedContexts(); track context.id) {
-                  <button
-                    type="button"
-                    class="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 rounded-sm text-xs hover:bg-muted"
-                    [class.bg-muted]="activeSuggestionIndex() === suggestionIndex(context.id)"
-                    [class.text-foreground]="
-                      activeSuggestionIndex() === suggestionIndex(context.id)
-                    "
-                    [class.text-muted-foreground]="
-                      activeSuggestionIndex() !== suggestionIndex(context.id)
-                    "
-                    (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
-                    (mousedown)="selectContext(context)"
-                  >
-                    <span class="truncate">{{ context.name }}</span>
-                    <span
-                      class="shrink-0 text-caption text-muted-foreground/80 flex items-center gap-2"
-                    >
-                      @if (context.project; as project) {
-                        <ctx-search-project-badge [project]="project" />
-                      }
-                      @if (contextTodayDuration(context.id); as todayDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideClock3" class="text-caption"></ng-icon>
-                          {{ todayDuration }}
-                        </span>
-                      }
-                      @if (contextTotalDuration(context.id); as totalDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
-                          {{ totalDuration }}
-                        </span>
-                      }
-                    </span>
-                  </button>
-                }
-
-                @if (archivedMatchedContexts().length > 0) {
-                  <div class="my-1 border-t border-border/70"></div>
-                  <div
-                    class="px-2 pt-1 pb-1 text-caption uppercase tracking-label text-muted-foreground"
-                  >
-                    Archived
-                  </div>
-                }
-                @for (context of archivedMatchedContexts(); track context.id) {
-                  <button
-                    type="button"
-                    class="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 rounded-sm text-xs hover:bg-muted"
-                    [class.bg-muted]="activeSuggestionIndex() === suggestionIndex(context.id)"
-                    [class.text-foreground]="
-                      activeSuggestionIndex() === suggestionIndex(context.id)
-                    "
-                    [class.text-muted-foreground]="
-                      activeSuggestionIndex() !== suggestionIndex(context.id)
-                    "
-                    (mouseenter)="setActiveSuggestionIndex(suggestionIndex(context.id))"
-                    (mousedown)="openContext(context)"
-                  >
-                    <span class="truncate">{{ context.name }}</span>
-                    <span
-                      class="shrink-0 text-caption text-muted-foreground/80 flex items-center gap-2"
-                    >
-                      @if (context.project; as project) {
-                        <ctx-search-project-badge [project]="project" />
-                      }
-                      <span class="rounded-sm border px-1 py-0.5 leading-none">Archived</span>
-                      @if (contextTotalDuration(context.id); as totalDuration) {
-                        <span class="inline-flex items-center gap-1">
-                          <ng-icon name="lucideHistory" class="text-caption"></ng-icon>
-                          {{ totalDuration }}
-                        </span>
-                      }
-                    </span>
-                  </button>
-                }
-              </div>
-            }
           </div>
-        </div>
-      }
-    </div>
+        } @else {
+          <div class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <ng-icon name="lucideClock3" class="shrink-0 text-base" />
+            <span class="truncate">No active context</span>
+          </div>
+        }
+      </div>
+    </header>
   `,
-  styles: ``,
 })
 export class HeaderComponent {
   sidebar = inject(SidebarStore);
@@ -693,7 +416,6 @@ export class HeaderComponent {
   private contextMutations = inject(ContextMutations);
   private projectQueries = inject(ProjectQueries);
   private contextService = inject(ContextService);
-  private settingsQueries = inject(SettingsQueries);
   private timeZone = inject(TimeZoneService);
   private readonly store = inject(Store);
   readonly activeWorkspaceId = this.store.selectSignal(WorkspaceState.selectedWorkspaceId);
@@ -705,7 +427,6 @@ export class HeaderComponent {
   listContextsQuery = injectQuery(() => this.contextQueries.list(this.activeWorkspaceId(), true));
   allProjectsQuery = injectQuery(() => this.projectQueries.all(this.activeWorkspaceId() ?? ''));
   selectedProjectQuery = injectQuery(() => this.projectQueries.get(this.selectedProjectId()));
-  settingsQuery = injectQuery(() => this.settingsQueries.settings());
   switchContextMutation = injectMutation(() => this.contextMutations.switch());
   freeContextMutation = injectMutation(() => this.contextMutations.free());
   activeContextQuery = injectQuery(() => this.contextQueries.active());
@@ -718,9 +439,6 @@ export class HeaderComponent {
     { initialValue: this.today() },
   );
   selectedDate = computed(() => this.routedSelectedDate() ?? this.today());
-  selectedDateLabel = computed(() => formatHeaderDate(this.selectedDate()));
-  selectedDateValue = computed(() => headerDateToLocalDate(this.selectedDate()));
-  isTodaySelected = computed(() => this.selectedDate() === this.today());
   dayStatsQuery = injectQuery(() =>
     this.intervalQueries.dayStats(
       this.activeWorkspaceId(),
@@ -728,8 +446,6 @@ export class HeaderComponent {
       this.timeZone.effectiveTimeZone(),
     ),
   );
-  activeContextName = computed(() => this.activeContextQuery.data()?.name ?? '');
-  weekStartsOn = computed(() => (this.settingsQuery.data()?.[firstDayKey] === 'Sunday' ? 0 : 1));
   daySectionLabel = computed(() =>
     this.selectedDate() === this.today() ? 'Today' : this.selectedDate(),
   );
@@ -843,6 +559,14 @@ export class HeaderComponent {
     () => this.searchFocused() && this.searchTerm().trim().length > 0,
   );
 
+  private readonly scrollSuggestion = effect(() => {
+    const index = this.activeSuggestionIndex();
+    if (index >= 0)
+      requestAnimationFrame(() =>
+        document.getElementById(`suggestion-${index}`)?.scrollIntoView({ block: 'nearest' }),
+      );
+  });
+
   private readonly syncActiveSuggestionEffect = effect(() => {
     const visible = this.showSuggestions();
     const suggestionsLength = this.suggestionCount();
@@ -863,15 +587,29 @@ export class HeaderComponent {
   onSearchInput(event: Event): void {
     const target = event.target as HTMLInputElement;
     this.searchTerm.set(target.value);
+    this.searchFocused.set(true);
   }
 
   onSearchFocus(): void {
     this.searchFocused.set(true);
   }
 
-  openMobileSearch(): void {
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
+
+  focusSearch(event?: Event): void {
+    if (
+      this.sidebar.overlay() ||
+      document.querySelector('ctx-editor,[role="dialog"], [role="alertdialog"]')
+    )
+      return;
+    event?.preventDefault();
     this.mobileSearchOpen.set(true);
     this.searchFocused.set(true);
+    this.changeDetector.detectChanges();
+    const field = this.searchInput().nativeElement;
+    field.focus();
+    field.select();
   }
 
   closeMobileSearch(): void {
@@ -881,7 +619,7 @@ export class HeaderComponent {
   }
 
   onSearchBlur(): void {
-    setTimeout(() => this.searchFocused.set(false), 100);
+    this.closeMobileSearch();
   }
 
   setActiveSuggestionIndex(index: number): void {
@@ -1064,14 +802,6 @@ export class HeaderComponent {
     this.searchFocused.set(false);
     this.activeSuggestionIndex.set(-1);
     this.mobileSearchOpen.set(false);
-  }
-
-  navigateToDate(date: Date): void {
-    this.router.navigate(['day', DateTime.fromJSDate(date).toFormat('yyyy-MM-dd')]);
-  }
-
-  navigateToToday(): void {
-    this.router.navigate(['day', this.today()]);
   }
 
   stopContext(): void {

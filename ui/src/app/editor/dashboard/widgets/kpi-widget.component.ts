@@ -1,41 +1,35 @@
+import { WidgetStatusComponent } from './widget-status.component';
+import { WidgetHeaderComponent } from './widget-header.component';
 import { Component, computed, input } from '@angular/core';
 import { DashboardMetricResult } from '../../../../api/dashboard/dashboard.service';
 import { MetricWidgetProperties, formatMetric, metricInfo } from '../metric-widget-definition';
 
 @Component({
   selector: 'ctx-kpi-widget',
+  imports: [WidgetHeaderComponent, WidgetStatusComponent],
   host: { class: 'dashboard-metric-card' },
   template: `
-    <div class="min-w-0">
-      <div
-        class="truncate text-meta font-semibold uppercase tracking-label text-muted-foreground"
-        [title]="title()"
-      >
-        {{ title() }}
-      </div>
-      @if (properties().description) {
-        <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
-          {{ properties().description }}
-        </p>
-      }
-    </div>
-    <div class="flex min-h-0 flex-1 items-center">
-      @if (error() || result()?.error) {
-        <p class="text-xs text-destructive" role="status">{{ error() || result()?.error }}</p>
-      } @else if (!result()) {
-        <span class="text-xs text-muted-foreground" role="status">Loading…</span>
-      } @else {
-        <div
+    <ctx-widget-header
+      type="kpi"
+      [heading]="title()"
+      [description]="properties().description"
+      [period]="period()"
+    />
+    @if (error() || result()?.error) {
+      <ctx-widget-status state="error" [message]="error() || result()?.error || ''" />
+    } @else if (!result()) {
+      <ctx-widget-status state="loading" />
+    } @else {
+      <div class="flex min-h-0 flex-1 items-center">
+        <p
           class="dashboard-metric-value"
           [class.text-muted-foreground]="result()?.value === null"
+          [title]="value()"
         >
           {{ value() }}
-        </div>
-      }
-    </div>
-    <div class="mt-auto border-t border-border/65 pt-2">
-      <div class="truncate text-meta text-muted-foreground" [title]="period()">{{ period() }}</div>
-    </div>
+        </p>
+      </div>
+    }
     @if (result()?.ignoredIntervals) {
       <p class="text-caption text-warning">Some invalid sessions were excluded.</p>
     }

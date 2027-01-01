@@ -1,3 +1,4 @@
+import { HlmCard } from '@spartan-ng/helm/card';
 import {
   afterNextRender,
   Component,
@@ -41,9 +42,9 @@ interface WidgetDragPreview {
 
 @Component({
   selector: 'ctx-dashboard-canvas',
-  imports: [CdkDrag, DashboardResizeHandlesComponent, DashboardWidgetComponent],
+  imports: [HlmCard, CdkDrag, DashboardResizeHandlesComponent, DashboardWidgetComponent],
   host: {
-    class: 'block w-full max-w-[1000px] shrink-0',
+    class: 'block w-full shrink-0',
     '(document:keydown.escape)': 'cancelDrag()',
   },
   template: `
@@ -56,7 +57,7 @@ interface WidgetDragPreview {
       [style.grid-auto-rows.px]="!narrow() ? cellSize() : null"
       [style.min-height.px]="narrow() ? null : rowCount() * cellSize()"
       [style.min-width.px]="editing() ? 720 : null"
-      [style.background-size]="cellSize() + 'px ' + cellSize() + 'px'"
+      [style.--dashboard-cell-size.px]="cellSize()"
       [attr.aria-label]="
         editing() ? 'Dashboard grid, 16 columns by ' + rowCount() + ' rows' : 'Dashboard content'
       "
@@ -74,7 +75,8 @@ interface WidgetDragPreview {
               cdkDrag
               role="button"
               tabindex="0"
-              class="dashboard-widget-surface dashboard-widget-editable"
+              hlmCard
+              class="block gap-0 p-0 dashboard-widget-surface dashboard-widget-editable"
               [class.dashboard-text-surface]="widget.type === 'text'"
               [class.dashboard-widget-selected]="selectedWidgetId() === widget.id"
               [class.dashboard-widget-dragging]="
@@ -91,6 +93,7 @@ interface WidgetDragPreview {
               (cdkDragEnded)="finishWidgetDrag($event)"
             >
               <ctx-dashboard-widget
+                inert
                 [widget]="widget"
                 [editing]="true"
                 [result]="results()[widget.id]"
@@ -112,7 +115,8 @@ interface WidgetDragPreview {
             }
           } @else {
             <div
-              class="dashboard-widget-surface"
+              hlmCard
+              class="block gap-0 p-0 dashboard-widget-surface"
               [class.dashboard-text-surface]="widget.type === 'text'"
             >
               <ctx-dashboard-widget
@@ -133,11 +137,13 @@ interface WidgetDragPreview {
           aria-hidden="true"
         >
           <div
-            class="dashboard-widget-surface dashboard-widget-selected"
+            hlmCard
+            class="block gap-0 p-0 dashboard-widget-surface dashboard-widget-selected"
             [class.dashboard-widget-invalid]="!target.valid"
             [class.dashboard-text-surface]="target.widget.type === 'text'"
           >
             <ctx-dashboard-widget
+              inert
               [widget]="target.widget"
               [editing]="true"
               [result]="results()[target.widget.id]"
@@ -229,11 +235,10 @@ export class DashboardCanvasComponent {
   }
 
   presentationHeight(widget: DashboardWidgetDefinition): number {
-    return widget.type === 'gauge' || widget.type === 'radar'
-      ? 240
-      : widget.type === 'kpi'
-        ? 150
-        : 96;
+    if (widget.type === 'text') return 96;
+    if (widget.type === 'kpi') return 150;
+    if (widget.type === 'heatmap' || widget.type === 'table' || widget.type === 'radar') return 320;
+    return 256;
   }
 
   startWidgetDrag(widget: DashboardWidgetDefinition): void {
@@ -364,6 +369,11 @@ export class DashboardCanvasComponent {
       target.closest('button, a, input, select, textarea, [role="gridcell"], [tabindex="0"]')
     )
       return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.widgetSelected.emit(widget.id);
+      return;
+    }
     this.widgetKeydown.emit({ event, widget });
   }
 

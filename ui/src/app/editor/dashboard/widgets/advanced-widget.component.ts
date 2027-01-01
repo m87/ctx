@@ -1,7 +1,10 @@
+import { WidgetStatusComponent } from './widget-status.component';
+import { WidgetHeaderComponent } from './widget-header.component';
 import { RouterLink } from '@angular/router';
 import { Component, computed, input, signal } from '@angular/core';
 import { DashboardMetricResult } from '../../../../api/dashboard/dashboard.service';
 import {
+  widgetCatalogEntry,
   BarWidgetDefinition,
   HeatmapWidgetDefinition,
   LineWidgetDefinition,
@@ -17,138 +20,169 @@ type AdvancedWidget =
 
 @Component({
   selector: 'ctx-advanced-widget',
-  imports: [BarWidgetComponent, LineWidgetComponent, RouterLink, TableWidgetComponent],
+  imports: [
+    WidgetHeaderComponent,
+    WidgetStatusComponent,
+    BarWidgetComponent,
+    LineWidgetComponent,
+    RouterLink,
+    TableWidgetComponent,
+  ],
   host: {
     class: 'block h-full min-h-0 min-w-0 overflow-auto',
     '(pointerdown)': 'stopPointer($event)',
     '(keydown)': 'stopChildKeyboard($event)',
   },
   template: `
-    <div class="flex h-full min-h-0 flex-col gap-3 p-3">
-      <header class="flex min-w-0 items-baseline justify-between gap-2">
-        <h3 class="truncate text-sm font-medium">{{ title() }}</h3>
-        <span class="shrink-0 text-xs text-muted-foreground">{{ period() }}</span>
-      </header>
+    <div class="dashboard-metric-card">
+      <ctx-widget-header
+        [tableAvailable]="canInspect()"
+        [(showTable)]="showTable"
+        [type]="widget().type"
+        [heading]="title()"
+        [description]="widget().properties.description"
+        [period]="period()"
+      />
       @if (error()) {
-        <p role="status" class="text-sm text-destructive">{{ error() }}</p>
+        <ctx-widget-status state="error" [message]="error()" />
       } @else if (result(); as data) {
         @if (data.error) {
-          <p role="status" class="text-sm text-destructive">{{ data.error }}</p>
+          <ctx-widget-status state="error" [message]="data.error" />
         } @else if (data.kind === 'categories') {
           @if (bar(); as config) {
             @defer {
-              <ctx-bar-widget [widget]="config" [result]="data" [editing]="editing()" />
+              <ctx-bar-widget
+                [showTable]="showTable() && canInspect()"
+                [widget]="config"
+                [result]="data"
+                [editing]="editing()"
+              />
             } @placeholder {
-              <p role="status" class="text-sm text-muted-foreground">Loading…</p>
+              <ctx-widget-status state="loading" />
             }
           }
         } @else if (data.kind === 'heatmap') {
           @if (heatmap(); as config) {
-            @if (config.properties.showMonthLabels) {
-              <div
-                class="grid grid-flow-col grid-rows-1 gap-1 overflow-x-auto"
-                [style.grid-auto-columns.px]="24"
-                aria-hidden="true"
-              >
-                @for (week of heatmapWeeks(); let i = $index; track $index) {
-                  <span class="text-meta text-muted-foreground">{{ weekMonthLabel(i) }}</span>
-                }
-              </div>
-            }
-            <div class="flex min-h-0 flex-1 gap-1 overflow-x-auto">
-              @if (config.properties.showDayLabels) {
+            <div
+              class="flex min-h-0 flex-1 flex-col gap-1 overflow-auto p-0.5"
+              [style.--heatmap-columns]="heatmapWeeks().length"
+            >
+              @if (config.properties.showMonthLabels) {
                 <div
-                  class="grid shrink-0 grid-rows-7 gap-1 text-meta text-muted-foreground"
+                  class="grid shrink-0 grid-cols-[repeat(var(--heatmap-columns),minmax(0.875rem,1fr))] gap-1"
+                  [class.ml-5]="config.properties.showDayLabels"
                   aria-hidden="true"
                 >
-                  @for (day of weekDayLabels(); track $index) {
-                    <span class="flex size-5 items-center justify-center sm:size-6">{{ day }}</span>
+                  @for (week of heatmapWeeks(); let i = $index; track $index) {
+                    <span
+                      class="text-caption font-medium whitespace-nowrap text-muted-foreground"
+                      >{{ weekMonthLabel(i) }}</span
+                    >
                   }
                 </div>
               }
-              <div
-                class="grid min-h-0 flex-1 grid-flow-col grid-rows-7 content-start gap-1"
-                role="grid"
-                [attr.aria-label]="config.properties.title || 'Daily activity calendar'"
-                [attr.aria-activedescendant]="activeHeatmapCellId()"
-              >
-                @for (week of heatmapWeeks(); track $index) {
-                  @for (cell of week; track cell.date ?? 'blank') {
-                    @if (cell.day; as day) {
-                      <a
-                        role="gridcell"
-                        [routerLink]="['/day', day.date]"
-                        class="size-5 rounded-sm border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:size-6"
-                        [class.bg-muted]="day.value === 0 || day.value === null"
-                        [class.bg-primary/25]="intensity(day.value, data.unit) === 1"
-                        [class.bg-primary/50]="intensity(day.value, data.unit) === 2"
-                        [class.bg-primary/75]="intensity(day.value, data.unit) === 3"
-                        [class.bg-primary]="intensity(day.value, data.unit) === 4"
-                        [class.border-dashed]="day.status === 'future' || day.value === null"
-                        [class.ring-1]="day.date === today(data.timeZone)"
-                        [class.ring-ring]="day.date === today(data.timeZone)"
-                        [tabIndex]="activeHeatmapIndex() === cell.index ? 0 : -1"
-                        [id]="heatmapCellId(cell.index)"
-                        [attr.aria-label]="
-                          heatmapLabel(
-                            day,
-                            data.unit,
-                            intensity(day.value, data.unit),
-                            config.properties.format,
-                            config.properties.precision
-                          )
-                        "
-                        [title]="
-                          heatmapLabel(
-                            day,
-                            data.unit,
-                            intensity(day.value, data.unit),
-                            config.properties.format,
-                            config.properties.precision
-                          )
-                        "
-                        (focus)="activeHeatmapIndex.set(cell.index)"
-                        (keydown)="onHeatmapKeydown($event, cell.index)"
-                      ></a>
-                    } @else {
-                      <span class="size-5 sm:size-6" aria-hidden="true"></span>
+              <div class="flex min-h-20 flex-1 gap-1">
+                @if (config.properties.showDayLabels) {
+                  <div
+                    class="grid shrink-0 grid-rows-7 gap-1 text-caption text-muted-foreground"
+                    aria-hidden="true"
+                  >
+                    @for (day of weekDayLabels(); track $index) {
+                      <span class="flex w-4 items-center justify-center">{{ day }}</span>
+                    }
+                  </div>
+                }
+                <div
+                  class="grid min-h-0 flex-1 grid-cols-[repeat(var(--heatmap-columns),minmax(0.875rem,1fr))] grid-flow-col grid-rows-7 gap-1"
+                  role="grid"
+                  [attr.aria-label]="config.properties.title || 'Daily activity calendar'"
+                  [attr.aria-activedescendant]="activeHeatmapCellId()"
+                >
+                  @for (week of heatmapWeeks(); track $index) {
+                    @for (cell of week; track $index) {
+                      @if (cell.day; as day) {
+                        <a
+                          role="gridcell"
+                          [routerLink]="['/day', day.date]"
+                          class="min-h-2 rounded-sm border border-border/70 transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                          [class.bg-muted]="day.value === 0 || day.value === null"
+                          [class.bg-primary/25]="intensity(day.value, data.unit) === 1"
+                          [class.bg-primary/50]="intensity(day.value, data.unit) === 2"
+                          [class.bg-primary/75]="intensity(day.value, data.unit) === 3"
+                          [class.bg-primary]="intensity(day.value, data.unit) === 4"
+                          [class.border-dashed]="day.status === 'future' || day.value === null"
+                          [class.ring-1]="day.date === today(data.timeZone)"
+                          [class.ring-ring]="day.date === today(data.timeZone)"
+                          [tabIndex]="activeHeatmapIndex() === cell.index ? 0 : -1"
+                          [id]="heatmapCellId(cell.index)"
+                          [attr.aria-label]="
+                            heatmapLabel(
+                              day,
+                              data.unit,
+                              intensity(day.value, data.unit),
+                              config.properties.format,
+                              config.properties.precision
+                            )
+                          "
+                          [title]="
+                            heatmapLabel(
+                              day,
+                              data.unit,
+                              intensity(day.value, data.unit),
+                              config.properties.format,
+                              config.properties.precision
+                            )
+                          "
+                          (focus)="activeHeatmapIndex.set(cell.index)"
+                          (keydown)="onHeatmapKeydown($event, cell.index)"
+                        ></a>
+                      } @else {
+                        <span aria-hidden="true"></span>
+                      }
                     }
                   }
-                }
+                </div>
               </div>
             </div>
-            @if (config.properties.showLegend) {
-              <div
-                class="flex items-center gap-1 text-meta text-muted-foreground"
-                aria-label="Activity intensity legend"
-              >
-                <span>Less</span><span class="size-3 rounded-sm border bg-muted"></span
-                ><span class="size-3 rounded-sm bg-primary/25"></span
-                ><span class="size-3 rounded-sm bg-primary/50"></span
-                ><span class="size-3 rounded-sm bg-primary/75"></span
-                ><span class="size-3 rounded-sm bg-primary"></span><span>More</span>
-              </div>
-            }
-            @if (config.properties.showSummary) {
-              <p class="text-xs text-muted-foreground">
-                {{ data.heatmap.activeDays }} active days ·
-                {{
-                  format(
-                    data.heatmap.totalValue,
-                    data.unit,
-                    config.properties.format,
-                    config.properties.precision
-                  )
-                }}
-              </p>
-            }
+            <div class="dashboard-widget-footer">
+              @if (config.properties.showLegend) {
+                <div
+                  class="flex items-center gap-1 text-meta text-muted-foreground"
+                  aria-label="Activity intensity legend"
+                >
+                  <span>Less</span><span class="size-2.5 rounded-sm border bg-muted"></span
+                  ><span class="size-2.5 rounded-sm bg-primary/25"></span
+                  ><span class="size-2.5 rounded-sm bg-primary/50"></span
+                  ><span class="size-2.5 rounded-sm bg-primary/75"></span
+                  ><span class="size-2.5 rounded-sm bg-primary"></span><span>More</span>
+                </div>
+              }
+              @if (config.properties.showSummary) {
+                <p class="text-meta text-muted-foreground">
+                  {{ data.heatmap.activeDays }} active days ·
+                  <strong class="font-semibold tabular-nums text-card-foreground">{{
+                    format(
+                      data.heatmap.totalValue,
+                      data.unit,
+                      config.properties.format,
+                      config.properties.precision
+                    )
+                  }}</strong>
+                </p>
+              }
+            </div>
           }
         } @else if (data.kind === 'series') {
           @if (line(); as config) {
             @defer {
-              <ctx-line-widget [widget]="config" [result]="data" [editing]="editing()" />
+              <ctx-line-widget
+                [showTable]="showTable() && canInspect()"
+                [widget]="config"
+                [result]="data"
+                [editing]="editing()"
+              />
             } @placeholder {
-              <p role="status" class="text-sm text-muted-foreground">Loading…</p>
+              <ctx-widget-status state="loading" />
             }
           }
         } @else if (data.kind === 'table') {
@@ -157,7 +191,7 @@ type AdvancedWidget =
           }
         }
       } @else {
-        <p class="text-sm text-muted-foreground">Loading…</p>
+        <ctx-widget-status state="loading" />
       }
     </div>
   `,
@@ -167,6 +201,14 @@ export class AdvancedWidgetComponent {
   readonly result = input<DashboardMetricResult>();
   readonly error = input('');
   readonly period = input('');
+  readonly showTable = signal(false);
+  readonly canInspect = computed(() => {
+    const data = this.result();
+    if (this.editing() || !data || this.error() || data.error) return false;
+    if (data.kind === 'series')
+      return data.series.series.length > 0 && data.series.buckets.length > 0;
+    return data.kind === 'categories' && data.categories.categories.length > 0;
+  });
   readonly firstDayOfWeek = input<0 | 1>(1);
   readonly editing = input(false);
   readonly bar = computed(() => {
@@ -185,14 +227,15 @@ export class AdvancedWidgetComponent {
     const widget = this.widget();
     return widget.type === 'table' ? widget : null;
   });
-  readonly title = computed(() => this.widget().properties.title || this.widget().type);
+  readonly title = computed(
+    () => this.widget().properties.title || widgetCatalogEntry(this.widget().type).label,
+  );
   readonly activeHeatmapIndex = signal(0);
   readonly activeHeatmapCellId = computed(() => this.heatmapCellId(this.activeHeatmapIndex()));
   readonly heatmapWeeks = computed(() => {
     const data = this.result();
     if (data?.kind !== 'heatmap') return [];
-    const config = this.heatmap(),
-      firstDay = this.firstDayOfWeek();
+    const firstDay = this.firstDayOfWeek();
     const days = [...data.heatmap.days];
     if (!days.length) return [];
     const start = new Date(days[0].date + 'T00:00:00Z'),
@@ -201,7 +244,6 @@ export class AdvancedWidgetComponent {
       Array.from({ length: leading }, (_, i) => ({ date: null, day: null, index: -1 }));
     days.forEach((day, index) => cells.push({ date: day.date, day, index }));
     while (cells.length % 7) cells.push({ date: null, day: null, index: -1 });
-    void config;
     return Array.from({ length: cells.length / 7 }, (_, week) =>
       cells.slice(week * 7, week * 7 + 7),
     );
@@ -270,6 +312,7 @@ export class AdvancedWidgetComponent {
   weekMonthLabel(index: number): string {
     const weeks = this.heatmapWeeks(),
       week = weeks[index] ?? [];
+    if (index && index === weeks.length - 1) return '';
     const first =
       week.find((cell) => cell.day?.date.endsWith('-01'))?.day ??
       (index === 0 ? week.find((cell) => cell.day)?.day : null);

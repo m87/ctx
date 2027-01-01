@@ -1,5 +1,7 @@
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { ConfirmActionComponent } from '../shared/confirm-action.component';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { Component, computed, inject, signal } from '@angular/core';
+import { viewChild, Component, computed, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideTrash2 } from '@ng-icons/lucide';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
@@ -26,20 +28,21 @@ type IntegrityIntervalTimeInputs = {
 
 @Component({
   selector: 'ctx-sidebar-settings-data-integrity-section',
-  imports: [NgIcon, HlmButton],
+  imports: [HlmInputImports, ConfirmActionComponent, NgIcon, HlmButton],
   providers: [provideIcons({ lucideTrash2 })],
   template: `
+    <ctx-confirm-action />
+
     <div class="space-y-5">
       <div class="space-y-1.5">
-        <div class="text-foreground font-medium text-lead">Data integrity</div>
-        <div class="text-dense sm:text-sm">
-          Check workspace assignments and references after migration.
-        </div>
+        <div class="text-card-foreground text-sm font-semibold">Data integrity</div>
+        <div class="text-dense">Check workspace assignments and references after migration.</div>
       </div>
 
       <button
         type="button"
-        class="h-10 px-4 mr-4 rounded-md border text-foreground text-sm font-medium hover:bg-muted/50 disabled:opacity-50"
+        hlmBtn
+        variant="outline"
         [disabled]="checkIntegrityMutation.isPending()"
         (click)="checkIntegrity()"
       >
@@ -61,7 +64,7 @@ type IntegrityIntervalTimeInputs = {
       }
 
       @if (repairIntegrityMutation.data(); as repairResult) {
-        <div class="rounded-md border bg-muted/30 p-3 text-dense">
+        <div class="ui-surface bg-muted/30 p-3 text-dense">
           Repaired {{ repairResult.repairedCount }} records. Issues that cannot be repaired safely
           remain listed below.
         </div>
@@ -69,7 +72,7 @@ type IntegrityIntervalTimeInputs = {
 
       @if (integrityReport(); as report) {
         <div
-          class="rounded-lg border p-4"
+          class="ui-surface"
           [class.border-success]="report.healthy"
           [class.border-destructive]="!report.healthy"
         >
@@ -90,7 +93,7 @@ type IntegrityIntervalTimeInputs = {
           <div class="space-y-2">
             @for (group of visibleIntegrityIssueGroups(); track group.key) {
               @let issue = group.issue;
-              <div class="rounded-md border p-3 text-dense">
+              <div class="ui-surface p-3 text-dense">
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-medium text-foreground">{{ issue.code }}</span>
@@ -111,7 +114,9 @@ type IntegrityIntervalTimeInputs = {
                   @if (!issue.repairable && issue.entityId) {
                     <button
                       type="button"
-                      class="h-8 w-8 shrink-0 rounded-md text-destructive hover:bg-destructive/10 disabled:opacity-50 flex items-center justify-center"
+                      hlmBtn
+                      size="icon-sm"
+                      variant="destructive"
                       [disabled]="isDeletingIntegrityEntity()"
                       [attr.aria-label]="'Delete problematic ' + issue.entityType"
                       [title]="'Delete ' + issue.entityType"
@@ -206,6 +211,7 @@ type IntegrityIntervalTimeInputs = {
                       <label class="flex-1 text-xs text-muted-foreground">
                         Start
                         <input
+                          hlmInput
                           type="datetime-local"
                           class="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
                           [value]="integrityIntervalTimeInput(issue, 'start')"
@@ -221,6 +227,7 @@ type IntegrityIntervalTimeInputs = {
                       <label class="flex-1 text-xs text-muted-foreground">
                         End
                         <input
+                          hlmInput
                           type="datetime-local"
                           class="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
                           [value]="integrityIntervalTimeInput(issue, 'end')"
@@ -479,7 +486,9 @@ export class SidebarSettingsDataIntegritySectionComponent {
     return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
   }
 
-  deleteIntegrityIssue(issue: IntegrityIssue): void {
+  readonly confirm = viewChild.required(ConfirmActionComponent);
+
+  async deleteIntegrityIssue(issue: IntegrityIssue): Promise<void> {
     if (issue.repairable || !issue.entityId) {
       return;
     }
@@ -487,7 +496,9 @@ export class SidebarSettingsDataIntegritySectionComponent {
     const entityLabel = issue.details?.name
       ? `${issue.entityType} "${issue.details.name}"`
       : `${issue.entityType} "${issue.entityId}"`;
-    if (!window.confirm(`Delete ${entityLabel}? This action cannot be undone.`)) {
+    if (
+      !(await this.confirm().ask(`Delete ${entityLabel}? This action cannot be undone.`, 'Delete'))
+    ) {
       return;
     }
 

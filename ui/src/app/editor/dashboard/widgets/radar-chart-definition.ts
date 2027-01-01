@@ -159,7 +159,7 @@ export function radarChartSpec(
                 radialArea(rows, {
                   ...channels,
                   curve,
-                  fill: 'var(--primary)',
+                  fill: 'var(--chart-1)',
                   fillOpacity: 0.12,
                 }),
               ]
@@ -168,7 +168,7 @@ export function radarChartSpec(
             id: PROFILE_MARK_ID,
             ...channels,
             curve,
-            stroke: 'var(--primary)',
+            stroke: 'var(--chart-1)',
             strokeWidth: 2,
             points: true,
           }),

@@ -1,16 +1,14 @@
+import { TrackingSummaryComponent } from '../shared/tracking-summary.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { DateTime } from 'luxon';
 import { injectQuery } from '@tanstack/angular-query-experimental';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideFlag, lucidePlay } from '@ng-icons/lucide';
-import { ContextListComponent } from '../context/context-list.component';
+import { DateNavigationComponent } from '../header/date-navigation.component';
 import { ContextListItem } from '../context/context-list-item.component';
-import { DistributionComponent, DistributionItem } from '../shared/distribution.component';
 import { QueryErrorStateComponent } from '../shared/query-error-state.component';
-import { colorHash, durationAsDecimalHours, durationAsHM } from '../utils';
+import { chartColor, durationAsDecimalHours, durationAsHM } from '../utils';
 import { Store } from '@ngxs/store';
 import { WorkspaceState } from '../sidebar/workspace.state';
 import { TimeZoneService } from '../shared/time-zone.service';
@@ -18,14 +16,9 @@ import { WorkspaceQueries } from '../../api/workspace/workspace.queries';
 import { IntervalQueries } from '../../api/interval/interval.queries';
 import { DayStats } from '../../api/interval/interval.service';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import {
-  ProjectTimeListComponent,
-  ProjectTimeListItem,
-} from '../shared/project-time-list.component';
+import { ProjectTimeListItem } from '../shared/project-time-list.component';
 import { summarizeContextsByProject, UNASSIGNED_PROJECT_ID } from '../shared/project-time-summary';
 import { DashboardSlotComponent } from '../dashboard/dashboard-slot.component';
-
-type SummaryView = 'contexts' | 'projects' | 'insights';
 
 const EMPTY_DAY_STATS: DayStats = {
   date: '',
@@ -38,57 +31,21 @@ const EMPTY_DAY_STATS: DayStats = {
 @Component({
   selector: 'ctx-day',
   imports: [
-    ContextListComponent,
-    DistributionComponent,
-    NgIcon,
+    TrackingSummaryComponent,
+    DateNavigationComponent,
     QueryErrorStateComponent,
-    ProjectTimeListComponent,
     DashboardSlotComponent,
     HlmSkeletonImports,
   ],
-  providers: [
-    provideIcons({
-      lucidePlay,
-      lucideFlag,
-    }),
-  ],
   template: `
-    <div class="w-full h-full overflow-hidden flex flex-col p-4 md:p-6">
-      <div class="mb-5">
-        <div class="text-meta uppercase tracking-widest text-muted-foreground font-semibold">
-          Daily summary
+    <div class="ui-pane-body h-full p-3.5 md:p-7">
+      <header class="ui-page-header mb-4.5 flex-wrap gap-3 px-0 sm:items-center">
+        <div class="min-w-0">
+          <div class="ui-page-kicker">Daily summary</div>
+          <h1 class="ui-page-title mt-1 text-xl sm:text-2xl">{{ formatDate(selectedDate()) }}</h1>
         </div>
-        <div class="flex justify-between items-center">
-          <h1 class="text-2xl font-semibold tracking-tight mt-1">
-            {{ formatDate(selectedDate()) }}
-          </h1>
-          <div>
-            <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              <div class="flex items-center justify-between gap-1">
-                <span class="inline-flex items-center gap-1.5" [title]="'Start of first session'">
-                  <ng-icon name="lucidePlay" class="text-meta"></ng-icon>
-                </span>
-                @if (isDayLoading()) {
-                  <hlm-skeleton class="h-3 w-9"></hlm-skeleton>
-                } @else {
-                  <span class="tabular-nums">{{ firstContextStart() }}</span>
-                }
-              </div>
-              <div class="flex items-center justify-between gap-1">
-                <span class="inline-flex items-center gap-1.5" [title]="'End of last session'">
-                  <ng-icon name="lucideFlag" class="text-meta"></ng-icon>
-                </span>
-                @if (isDayLoading()) {
-                  <hlm-skeleton class="h-3 w-9"></hlm-skeleton>
-                } @else {
-                  <span class="tabular-nums">{{ lastContextEnd() }}</span>
-                }
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
+        <ctx-date-navigation class="max-sm:w-full" [day]="selectedDate()" />
+      </header>
       @if (showDayError()) {
         <ctx-query-error-state
           class="flex-1 min-h-0"
@@ -103,7 +60,9 @@ const EMPTY_DAY_STATS: DayStats = {
           <span class="sr-only">Loading daily summary</span>
           <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 mb-6">
             @for (item of summarySkeletonItems; track item) {
-              <div class="rounded-lg border bg-card px-3 py-2.5">
+              <div
+                class="rounded-xl border border-border/70 bg-card text-card-foreground p-4 shadow-xs"
+              >
                 <hlm-skeleton class="h-2.5 w-20 mb-2"></hlm-skeleton>
                 <hlm-skeleton class="h-5 w-14"></hlm-skeleton>
               </div>
@@ -128,99 +87,26 @@ const EMPTY_DAY_STATS: DayStats = {
           </div>
         </div>
       } @else {
-        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 mb-6">
-          <div class="rounded-lg border bg-card px-3 py-2.5">
-            <div class="text-caption uppercase tracking-label text-muted-foreground">
-              Total tracked
-            </div>
-            <div class="text-base font-semibold mt-1">{{ totalTracked() }}</div>
-            <div class="text-caption text-muted-foreground">{{ totalTrackedDecimal() }}</div>
-          </div>
-          <div class="rounded-lg border bg-card px-3 py-2.5">
-            <div class="text-caption uppercase tracking-label text-muted-foreground">Contexts</div>
-            <div class="text-base font-semibold mt-1">{{ contexts().length }}</div>
-          </div>
-          <div class="rounded-lg border bg-card px-3 py-2.5">
-            <div class="text-caption uppercase tracking-label text-muted-foreground">Sessions</div>
-            <div class="text-base font-semibold mt-1">{{ totalSessions() }}</div>
-          </div>
-          <div class="rounded-lg border bg-card px-3 py-2.5">
-            <div class="text-caption uppercase tracking-label text-muted-foreground">
-              Top context
-            </div>
-            <div class="text-sm font-medium mt-1 truncate">{{ topContext() }}</div>
-          </div>
-        </div>
-
-        <div class="ui-tablist mb-4 shrink-0" role="tablist" aria-label="Daily summary view">
-          <button
-            type="button"
-            id="contexts-tab"
-            class="ui-tab"
-            role="tab"
-            aria-controls="daily-summary-panel"
-            [attr.aria-selected]="summaryView() === 'contexts'"
-            (click)="selectSummaryView('contexts')"
-          >
-            Contexts
-          </button>
-          <button
-            type="button"
-            id="projects-tab"
-            class="ui-tab"
-            role="tab"
-            aria-controls="daily-summary-panel"
-            [attr.aria-selected]="summaryView() === 'projects'"
-            (click)="selectSummaryView('projects')"
-          >
-            Projects
-          </button>
-          <button
-            type="button"
-            id="insights-tab"
-            class="ui-tab"
-            role="tab"
-            aria-controls="daily-summary-panel"
-            [attr.aria-selected]="summaryView() === 'insights'"
-            (click)="selectSummaryView('insights')"
-          >
-            Insights
-          </button>
-        </div>
-
-        @if (summaryView() !== 'insights') {
-          <ctx-distribution
-            class="block mb-6"
-            [label]="distributionLabel()"
-            [items]="activeDistribution()"
-            emptyMessage="No tracked time for this day."
-          ></ctx-distribution>
-        }
-
-        <div
-          id="daily-summary-panel"
-          class="flex-1 min-h-0 overflow-auto pr-1 pb-2"
-          role="tabpanel"
-          [attr.aria-labelledby]="summaryViewTabId()"
-        >
-          @if (summaryView() === 'contexts') {
-            <ctx-context-list
-              [items]="contexts()"
-              emptyMessage="No contexts tracked for this day."
-            ></ctx-context-list>
-          } @else if (summaryView() === 'projects') {
-            <ctx-project-time-list
-              [items]="projectSummaries()"
-              emptyMessage="No projects tracked for this day."
-            ></ctx-project-time-list>
-          } @else {
-            <ctx-dashboard-slot
+        <ctx-tracking-summary
+          [total]="totalTracked()"
+          [decimal]="totalTrackedDecimal()"
+          [contexts]="contexts().length"
+          [sessions]="totalSessions()"
+          [top]="topContext()"
+          [(view)]="summaryView"
+          label="Daily summary view"
+          emptyMessage="No tracked time for this day."
+          emptyContexts="No contexts tracked for this day."
+          emptyProjects="No projects tracked for this day."
+          [items]="contexts()"
+          [distribution]="contexts()"
+          [projects]="projectSummaries()"
+          ><ng-template
+            ><ctx-dashboard-slot
               [workspaceId]="activeWorkspaceId()"
               type="daily"
-              [scope]="{ date: selectedDate() }"
-            />
-          }
-        </div>
+              [scope]="{ date: selectedDate() }" /></ng-template
+        ></ctx-tracking-summary>
       }
     </div>
   `,
@@ -228,7 +114,7 @@ const EMPTY_DAY_STATS: DayStats = {
     :host {
       display: block;
       width: 100%;
-      max-width: 1000px;
+      max-width: 80rem;
       height: 100%;
       min-height: 0;
     }
@@ -237,7 +123,7 @@ const EMPTY_DAY_STATS: DayStats = {
 export class DayComponent {
   readonly summarySkeletonItems = [0, 1, 2, 3];
   readonly contextSkeletonItems = [0, 1, 2];
-  readonly summaryView = signal<SummaryView>('contexts');
+  readonly summaryView = signal<string | undefined>('contexts');
   private intervalQueries = inject(IntervalQueries);
   private workspaceQueries = inject(WorkspaceQueries);
   private store = inject(Store);
@@ -299,35 +185,6 @@ export class DayComponent {
       : this.dayStatsQuery.isFetching(),
   );
   dayStats = computed(() => this.dayStatsQuery.data() ?? EMPTY_DAY_STATS);
-  firstContextStart = computed(() => {
-    const intervals = Object.values(this.dayStats().intervals).flat();
-    if (intervals.length === 0) {
-      return '-';
-    }
-
-    let firstStart = intervals[0].start;
-    for (const interval of intervals) {
-      if (interval.start && (!firstStart || Date.parse(interval.start) < Date.parse(firstStart))) {
-        firstStart = interval.start;
-      }
-    }
-    return this.formatTime(firstStart);
-  });
-  lastContextEnd = computed(() => {
-    const intervals = Object.values(this.dayStats().intervals).flat();
-    if (intervals.length === 0) {
-      return '-';
-    }
-
-    let lastEnd = intervals[0].end;
-    for (const interval of intervals) {
-      if (interval.end && (!lastEnd || Date.parse(interval.end) > Date.parse(lastEnd))) {
-        lastEnd = interval.end;
-      }
-    }
-    return this.formatTime(lastEnd);
-  });
-
   contexts = computed<ContextListItem[]>(() => {
     const contextsById = new Map(this.dayStats().contexts.map((context) => [context.id, context]));
 
@@ -363,7 +220,6 @@ export class DayComponent {
           end: end ?? undefined,
           percentage: distributionPercent,
           distributionPercentage: distributionPercent,
-          color: colorHash(context?.id ?? contextStats.contextId),
           sessions: contextStats.intervalCount,
           archived: context?.archived ?? false,
           project: context?.project,
@@ -373,48 +229,18 @@ export class DayComponent {
           ),
         };
       })
-      .sort((left, right) => right.percentage - left.percentage);
+      .sort((left, right) => right.percentage - left.percentage || left.id.localeCompare(right.id));
 
-    return mappedContexts;
+    return mappedContexts.map((context, index) => ({ ...context, color: chartColor(index) }));
   });
 
-  distributionContexts = computed<DistributionItem[]>(() =>
-    this.contexts().map((context) => ({
-      id: context.id,
-      name: context.name,
-      duration: context.duration,
-      percentage: context.distributionPercentage ?? context.percentage,
-      color: context.color,
-    })),
-  );
-
   projectSummaries = computed<ProjectTimeListItem[]>(() =>
-    summarizeContextsByProject(this.dayStats()).map((summary) => ({
+    summarizeContextsByProject(this.dayStats()).map((summary, index) => ({
       ...summary,
       duration: durationAsHM(summary.duration),
-      color: summary.id === UNASSIGNED_PROJECT_ID ? '#94a3b8' : colorHash(`project:${summary.id}`),
+      color: summary.id === UNASSIGNED_PROJECT_ID ? 'var(--muted-foreground)' : chartColor(index),
     })),
   );
-
-  projectDistribution = computed<DistributionItem[]>(() =>
-    this.projectSummaries().map((project) => ({
-      id: project.id,
-      name: project.name,
-      duration: project.duration,
-      percentage: project.percentage,
-      color: project.color,
-    })),
-  );
-
-  activeDistribution = computed(() =>
-    this.summaryView() === 'contexts' ? this.distributionContexts() : this.projectDistribution(),
-  );
-
-  distributionLabel = computed(() =>
-    this.summaryView() === 'contexts' ? 'Context distribution' : 'Project distribution',
-  );
-
-  readonly summaryViewTabId = computed(() => `${this.summaryView()}-tab`);
 
   totalDuration = computed(() =>
     this.dayStats().contextStats.reduce((sum, context) => sum + context.duration, 0),
@@ -431,15 +257,7 @@ export class DayComponent {
   topContext = computed(() => this.contexts()[0]?.name ?? '-');
 
   formatDate(date: string): string {
-    return DateTime.fromFormat(date, 'yyyy-MM-dd').toFormat('dd.MM.yyyy');
-  }
-
-  formatTime(date: string | null): string {
-    return this.timeZone.formatTime(date);
-  }
-
-  selectSummaryView(view: SummaryView): void {
-    this.summaryView.set(view);
+    return DateTime.fromFormat(date, 'yyyy-MM-dd').setLocale('en-GB').toFormat('cccc d LLLL');
   }
 
   retryDayData(): void {

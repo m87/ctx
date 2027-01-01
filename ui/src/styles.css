@@ -8,6 +8,33 @@
 @import './theme.css';
 @import './components.css';
 
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/fonts/inter-latin-ext-wght-normal.woff2) format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/fonts/inter-latin-wght-normal.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+}
+
 @layer base {
   html,
   body {
@@ -22,6 +49,55 @@
 }
 
 @layer components {
+  input[hlmInput],
+  textarea[hlmTextarea] {
+    @apply rounded-lg border border-input px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40;
+  }
+
+  input[hlmInput] {
+    @apply h-9;
+  }
+
+  textarea[hlmTextarea] {
+    @apply py-2;
+  }
+
+  .tracking-list {
+    @apply @container overflow-hidden rounded-xl border border-border/70 bg-card text-card-foreground shadow-xs;
+  }
+
+  .tracking-columns {
+    @apply grid grid-cols-[minmax(0,1fr)_auto_2rem] items-center gap-2 px-2.5 py-3 @2xl:grid-cols-[minmax(0,1.5fr)_7rem_minmax(0,1fr)_5.5rem_2rem] @2xl:gap-4 @2xl:px-4.5;
+  }
+
+  .tracking-detail {
+    @apply flex min-w-0 items-center gap-3 px-2.5 py-3 first:border-t-0 @2xl:px-4.5;
+  }
+
+  .tracking-symbol {
+    @apply hidden size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary @2xl:flex;
+  }
+
+  .interval-columns {
+    @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-3 @2xl:gap-4 @2xl:px-4.5;
+  }
+
+  .interval-columns:has(.interval-actions) {
+    @apply @sm:grid-cols-[minmax(0,1fr)_5.5rem_9rem];
+  }
+
+  .tracking-head {
+    @apply hidden bg-muted/30 text-caption font-semibold uppercase tracking-label text-muted-foreground @2xl:grid;
+  }
+
+  .tracking-row {
+    @apply relative min-h-15 border-t border-border/70 text-dense tabular-nums transition-colors hover:bg-muted/35;
+  }
+
+  .tracking-link {
+    @apply absolute inset-0 rounded-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none;
+  }
+
   .dashboard-grid {
     position: relative;
     display: grid;
@@ -34,12 +110,21 @@
     gap: 0.5rem;
   }
 
+  .dashboard-canvas-viewport {
+    @apply max-lg:h-[42dvh] max-lg:min-h-56 lg:flex-1;
+  }
+
+  .dashboard-grid-empty,
   .dashboard-grid-editing {
+    --dashboard-dot-spacing: calc(var(--dashboard-cell-size, 48px) / 2);
     background-image: radial-gradient(
       circle,
-      color-mix(in oklab, var(--muted-foreground) 22%, transparent) 1px,
-      transparent 1px
+      color-mix(in oklab, var(--muted-foreground) 62%, transparent) 1px,
+      transparent 1.5px
     );
+    background-size: var(--dashboard-dot-spacing) var(--dashboard-dot-spacing);
+    background-position: calc(var(--dashboard-dot-spacing) / 2)
+      calc(var(--dashboard-dot-spacing) / 2);
   }
 
   .dashboard-widget-slot {
@@ -50,40 +135,30 @@
   }
 
   .dashboard-widget-surface {
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0.5rem;
-    border: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
-    border-radius: var(--radius);
-    background: var(--card);
-    color: var(--card-foreground);
-    text-align: left;
-    white-space: pre-wrap;
+    @apply block h-full min-h-0 w-full min-w-0 overflow-hidden rounded-xl border border-border/70
+      bg-card p-0 text-left text-card-foreground shadow-xs;
+    container: dashboard-tile / size;
     overflow-wrap: anywhere;
   }
 
-  .dashboard-text-surface {
-    padding: 0.5rem;
-    border-color: transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--foreground);
-    box-shadow: none;
-    white-space: normal;
+  .dashboard-text-surface ctx-text-widget {
+    @apply p-3;
   }
 
-  .dashboard-text-surface.dashboard-widget-editable,
-  .dashboard-widget-preview .dashboard-text-surface {
-    border-style: dashed;
-    border-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+  .dashboard-text-heading {
+    @apply mb-2 border-b border-border/70 pb-2;
+  }
+
+  .dashboard-widget-editable:hover {
+    @apply border-ring/80 shadow-sm;
+  }
+
+  .dashboard-text-surface:not(.dashboard-widget-editable, .dashboard-widget-selected) {
+    @apply rounded-none border-transparent bg-transparent text-foreground shadow-none;
   }
 
   .dashboard-field-control {
-    @apply w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground
+    @apply w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground
       transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50;
   }
 
@@ -99,18 +174,8 @@
 
   .dashboard-widget-selected,
   .dashboard-widget-editable:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: -2px;
-  }
-
-  .dashboard-text-surface.dashboard-widget-selected {
-    border-color: var(--primary);
-    outline: none;
-  }
-
-  .dashboard-text-surface.dashboard-widget-editable:focus-visible {
-    outline: 2px dashed var(--ring);
-    outline-offset: 3px;
+    @apply border-primary/70 ring-2 ring-primary/40;
+    outline-offset: 2px;
   }
 
   .dashboard-widget-dragging {
@@ -149,11 +214,15 @@
   }
 
   .dashboard-resize-handle span {
-    width: 6px;
-    height: 6px;
-    border: 1px solid var(--ring);
-    border-radius: 2px;
-    background: var(--card);
+    @apply size-2 rounded-full border border-primary bg-card shadow-xs;
+  }
+
+  .dashboard-resize-handle:is([data-edge='n'], [data-edge='s']) span {
+    @apply h-1.5 w-5;
+  }
+
+  .dashboard-resize-handle:is([data-edge='e'], [data-edge='w']) span {
+    @apply h-5 w-1.5;
   }
 
   .dashboard-resize-handle:focus-visible {
@@ -226,20 +295,18 @@
   .split-undo-toast {
     gap: 0.75rem !important;
     padding: 0.75rem 0.75rem 0.75rem 0.875rem !important;
-    border-radius: 0.75rem !important;
-    box-shadow:
-      0 10px 30px rgb(0 0 0 / 0.12),
-      0 2px 8px rgb(0 0 0 / 0.08) !important;
+    border-radius: var(--radius-xl) !important;
+    box-shadow: var(--shadow-sm) !important;
   }
 
   .split-undo-action {
     height: 1.875rem !important;
     padding: 0 0.625rem !important;
     border: 0 !important;
-    border-radius: 0.375rem !important;
+    border-radius: var(--radius-md) !important;
     background: transparent !important;
     color: var(--muted-foreground) !important;
-    font-size: 0.75rem !important;
+    font-size: var(--text-xs) !important;
     font-weight: 700 !important;
     letter-spacing: 0.01em;
     box-shadow: none !important;
@@ -263,37 +330,57 @@
 }
 
 @layer components {
-  .dashboard-widget-surface:not(.dashboard-text-surface) {
-    @apply rounded-xl border-border/65 p-0 shadow-xs;
-    white-space: normal;
+  .dashboard-metric-card {
+    @apply flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-auto p-3.5;
   }
 
-  .dashboard-metric-card {
-    @apply flex h-full min-h-0 flex-col gap-2 p-4;
-    container-type: inline-size;
+  .dashboard-widget-header {
+    @apply flex min-w-0 items-center gap-2.5;
+  }
+
+  .dashboard-widget-icon {
+    @apply flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-base text-primary;
+  }
+
+  .dashboard-widget-grip {
+    @apply hidden shrink-0 text-muted-foreground;
+  }
+
+  .dashboard-widget-editable .dashboard-widget-grip {
+    @apply inline-flex;
+  }
+
+  .dashboard-widget-selected .dashboard-widget-icon {
+    @apply bg-primary/15 text-primary ring-1 ring-primary/20;
+  }
+
+  .dashboard-widget-footer {
+    @apply flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/70 pt-2 text-meta text-muted-foreground;
+  }
+
+  .dashboard-status-symbol {
+    @apply text-xl;
   }
 
   .dashboard-metric-value {
-    @apply text-base font-semibold leading-tight tracking-tight tabular-nums text-foreground;
-    overflow-wrap: normal;
+    @apply max-w-full text-3xl font-semibold leading-tight tracking-tight tabular-nums text-card-foreground;
+    overflow-wrap: anywhere;
   }
 
   .dashboard-gauge-chart {
-    @apply relative flex min-h-0 w-full flex-1 items-end justify-center text-info;
-    aspect-ratio: 12 / 7;
-    max-height: 14rem;
-    min-height: 8rem;
+    @apply flex min-h-0 w-full flex-1 items-center justify-center gap-4 text-info;
   }
 
-  .dashboard-gauge-svg {
-    @apply block h-full w-full;
-    object-fit: contain;
+  .dashboard-gauge-ring {
+    @apply relative aspect-square max-h-full max-w-36;
+    width: 46%;
+    container: gauge / inline-size;
   }
 
   .dashboard-gauge-track,
   .dashboard-gauge-progress {
     fill: none;
-    stroke-width: 13;
+    stroke-width: 8;
     stroke-linecap: round;
   }
 
@@ -305,9 +392,73 @@
     stroke: currentColor;
   }
 
+  .dashboard-gauge-stats {
+    @apply flex min-w-0 flex-1 flex-col gap-1.5;
+  }
+
+  .dashboard-gauge-stats .dashboard-metric-value {
+    @apply text-xl;
+  }
+
   .dashboard-gauge-value {
-    @apply absolute inset-x-3 text-center;
-    bottom: 8%;
+    @apply absolute inset-0 flex flex-col items-center justify-center text-xl text-card-foreground;
+  }
+
+  @container gauge (width < 7rem) {
+    .dashboard-gauge-value {
+      @apply text-sm;
+    }
+  }
+
+  @container gauge (width < 5rem) {
+    .dashboard-gauge-value {
+      @apply text-meta;
+    }
+
+    .dashboard-gauge-value span {
+      @apply sr-only;
+    }
+  }
+
+  @container dashboard-tile (width < 14rem) {
+    .dashboard-metric-value {
+      @apply text-2xl;
+    }
+  }
+
+  @container dashboard-tile (height < 14rem) or (width < 16rem) {
+    .dashboard-metric-card {
+      @apply gap-2 p-3;
+    }
+
+    .dashboard-gauge-chart {
+      @apply gap-2;
+    }
+
+    .dashboard-gauge-stats {
+      @apply gap-1;
+    }
+
+    .dashboard-gauge-stats .dashboard-metric-value {
+      @apply text-lg;
+    }
+  }
+
+  @container dashboard-tile (height < 8rem) or (width < 11rem) {
+    .dashboard-metric-card {
+      @apply gap-1 p-2;
+    }
+
+    .dashboard-widget-icon,
+    .dashboard-widget-editable .dashboard-widget-grip,
+    .dashboard-text-heading,
+    .dashboard-status-symbol {
+      @apply hidden;
+    }
+
+    .dashboard-metric-value {
+      @apply text-xl;
+    }
   }
 
   .dashboard-gauge-chart[data-tone='muted'] {
@@ -324,8 +475,7 @@
   }
 
   .dashboard-radar-legend {
-    width: 0.9rem;
-    border-top: 2px solid var(--primary);
+    @apply w-3.5 border-t-2 border-chart-1;
   }
 
   .dashboard-chart {
@@ -341,11 +491,5 @@
     --ts-chart-tooltip-border: 1px solid var(--border);
     --ts-chart-tooltip-border-radius: var(--radius-md);
     --ts-chart-tooltip-shadow: var(--shadow-md);
-  }
-
-  @container (max-width: 180px) {
-    .dashboard-metric-value {
-      font-size: var(--text-base);
-    }
   }
 }

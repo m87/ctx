@@ -1,6 +1,7 @@
+import { BrnTabs, BrnTabsContent, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
 import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideX } from '@ng-icons/lucide';
+import { BrnDialogImports } from '@spartan-ng/brain/dialog';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { SidebarSettingsDataIntegritySectionComponent } from './sidebar-settings-data-integrity-section.component';
 import { SidebarSettingsGeneralSectionComponent } from './sidebar-settings-general-section.component';
 import { SidebarSettingsLinkRulesSectionComponent } from './sidebar-settings-link-rules-section.component';
@@ -8,77 +9,51 @@ import { SidebarSettingsArchivizationSectionComponent } from './sidebar-settings
 
 const settingsSections = ['General', 'Link rules', 'Archivization', 'Data integrity'] as const;
 
-type SettingsSection = (typeof settingsSections)[number];
-
 @Component({
   selector: 'ctx-sidebar-settings-modal',
   imports: [
-    NgIcon,
+    BrnDialogImports,
+    BrnTabs,
+    BrnTabsContent,
+    BrnTabsList,
+    BrnTabsTrigger,
+    HlmDialogImports,
     SidebarSettingsGeneralSectionComponent,
     SidebarSettingsLinkRulesSectionComponent,
     SidebarSettingsDataIntegritySectionComponent,
     SidebarSettingsArchivizationSectionComponent,
   ],
-  providers: [provideIcons({ lucideX })],
   template: `
-    @if (open) {
-      <div
-        class="fixed inset-0 z-50 w-screen flex items-end sm:items-center sm:justify-center"
-        (click)="requestClose()"
+    <hlm-dialog [state]="open ? 'open' : 'closed'" (closed)="requestClose()">
+      <hlm-dialog-content
+        *brnDialogContent
+        class="flex h-dvh w-screen max-w-full flex-col gap-0 overflow-hidden rounded-none bg-card p-0 text-card-foreground sm:h-[min(30rem,90dvh)] sm:w-[94vw] sm:max-w-2xl sm:rounded-xl"
       >
-        <div class="absolute inset-0 bg-background/60 backdrop-blur-[1px]"></div>
-        <div
-          class="relative w-full sm:w-[min(94vw,1040px)] h-[92vh] sm:h-auto max-h-[92vh] sm:max-h-[720px] bg-popover text-popover-foreground border rounded-t-2xl sm:rounded-xl shadow-xl flex flex-col sm:flex-row min-h-0"
-          (click)="$event.stopPropagation()"
-        >
-          <div class="sm:w-60 border-b sm:border-b-0 sm:border-r p-3 sm:p-4 shrink-0">
+        <header class="shrink-0 px-4 pt-5 pb-4 sm:px-6">
+          <h2 hlmDialogTitle>Settings</h2>
+          <p hlmDialogDescription class="sr-only">Manage workspace and tracking preferences</p>
+        </header>
+        <div class="ui-pane min-w-0" [(brnTabs)]="activeSettingsSection">
+          <div class="shrink-0 border-b px-4 pb-4 sm:px-6">
             <div
-              class="text-meta uppercase tracking-label text-muted-foreground px-2 py-1 hidden sm:block"
+              class="ui-tablist grid w-full grid-cols-2 sm:grid-cols-4"
+              brnTabsList
+              aria-label="Settings"
             >
-              Settings
-            </div>
-            <div class="flex items-center gap-2 sm:block">
-              <div class="flex-1 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-visible">
-                @for (section of settingsSections; track section) {
-                  <button
-                    type="button"
-                    class="text-left px-3 sm:px-2 py-2 sm:py-1.5 text-sm sm:text-dense rounded-md hover:bg-muted/60 whitespace-nowrap min-w-fit"
-                    [class.bg-muted]="activeSettingsSection() === section"
-                    [class.text-foreground]="activeSettingsSection() === section"
-                    [class.text-muted-foreground]="activeSettingsSection() !== section"
-                    (click)="activeSettingsSection.set(section)"
-                  >
-                    {{ section }}
-                  </button>
-                }
-              </div>
-              <button
-                type="button"
-                class="h-9 w-9 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 flex items-center justify-center sm:hidden"
-                aria-label="Close settings"
-                (click)="requestClose()"
-              >
-                <ng-icon name="lucideX" class="text-sm"></ng-icon>
-              </button>
+              @for (section of settingsSections; track section) {
+                <button type="button" class="ui-tab px-1.5" [brnTabsTrigger]="section">
+                  {{ section }}
+                </button>
+              }
             </div>
           </div>
-          <div class="flex-1 min-h-0 flex flex-col">
+          @for (section of settingsSections; track section) {
             <div
-              class="h-14 sm:h-14 border-b px-5 sm:px-7 flex items-center justify-between hidden sm:flex"
+              [brnTabsContent]="section"
+              class="ui-pane-body min-w-0 px-4 py-4 text-dense text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6"
             >
-              <div class="font-semibold text-lead">{{ activeSettingsSection() }}</div>
-              <button
-                type="button"
-                class="h-9 w-9 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 flex items-center justify-center"
-                aria-label="Close settings"
-                (click)="requestClose()"
-              >
-                <ng-icon name="lucideX" class="text-sm"></ng-icon>
-              </button>
-            </div>
-            <div class="p-5 sm:p-7 overflow-auto text-sm text-muted-foreground">
-              <div class="max-w-[760px] pb-5">
-                @switch (activeSettingsSection()) {
+              @if (activeSettingsSection() === section) {
+                @switch (section) {
                   @case ('General') {
                     <ctx-sidebar-settings-general-section />
                   }
@@ -86,7 +61,7 @@ type SettingsSection = (typeof settingsSections)[number];
                     <ctx-sidebar-settings-link-rules-section />
                   }
                   @case ('Archivization') {
-                    @defer (when activeSettingsSection() === 'Archivization') {
+                    @defer (on immediate) {
                       <ctx-sidebar-settings-archivization-section />
                     } @placeholder {
                       <div class="text-dense">Loading archivization settings...</div>
@@ -96,12 +71,12 @@ type SettingsSection = (typeof settingsSections)[number];
                     <ctx-sidebar-settings-data-integrity-section />
                   }
                 }
-              </div>
+              }
             </div>
-          </div>
+          }
         </div>
-      </div>
-    }
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class SidebarSettingsModalComponent {
@@ -109,7 +84,7 @@ export class SidebarSettingsModalComponent {
   @Output() openChange = new EventEmitter<boolean>();
 
   readonly settingsSections = settingsSections;
-  readonly activeSettingsSection = signal<SettingsSection>('General');
+  readonly activeSettingsSection = signal<string | undefined>('General');
 
   requestClose(): void {
     this.openChange.emit(false);

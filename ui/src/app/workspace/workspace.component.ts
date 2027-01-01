@@ -1,4 +1,8 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { EditRequest } from '../shared/detail-edit-dialog.component';
+import { TrackingSummaryComponent } from '../shared/tracking-summary.component';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { ConfirmActionComponent } from '../shared/confirm-action.component';
+import { viewChild, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -10,22 +14,16 @@ import { WorkspaceQueries } from '../../api/workspace/workspace.queries';
 import { WorkspaceMutations } from '../../api/workspace/workspace.mutations';
 import { WorkspaceState } from '../sidebar/workspace.state';
 import { WorkspaceStats } from '../../api/workspace/workspace.service';
-import { ContextListComponent } from '../context/context-list.component';
 import { ContextListGroup } from '../context/context-list-group.component';
 import { ContextListItem } from '../context/context-list-item.component';
-import { DistributionComponent, DistributionItem } from '../shared/distribution.component';
+import { DistributionItem } from '../shared/distribution.component';
 import { NameComponent, NameSaveValue } from '../shared/name.component';
 import { QueryErrorStateComponent } from '../shared/query-error-state.component';
-import { colorHash, durationAsDecimalHours, durationAsHM } from '../utils';
+import { chartColor, durationAsDecimalHours, durationAsHM } from '../utils';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import {
-  ProjectTimeListComponent,
-  ProjectTimeListItem,
-} from '../shared/project-time-list.component';
+import { ProjectTimeListItem } from '../shared/project-time-list.component';
 import { summarizeContextsByProject, UNASSIGNED_PROJECT_ID } from '../shared/project-time-summary';
 import { DashboardSlotComponent } from '../dashboard/dashboard-slot.component';
-
-type SummaryView = 'contexts' | 'projects' | 'insights';
 
 const GROUPED_CONTEXT_ID = '__contexts_below_1_percent__';
 const GROUPED_CONTEXT_THRESHOLD = 1;
@@ -41,18 +39,20 @@ const EMPTY_WORKSPACE_STATS: WorkspaceStats = {
 @Component({
   selector: 'ctx-workspace',
   imports: [
-    ContextListComponent,
-    DistributionComponent,
+    HlmButtonImports,
+    ConfirmActionComponent,
+    TrackingSummaryComponent,
     NameComponent,
     NgIcon,
     QueryErrorStateComponent,
-    ProjectTimeListComponent,
     DashboardSlotComponent,
     HlmSkeletonImports,
   ],
   providers: [provideIcons({ lucideTrash2 })],
   template: `
-    <div class="w-full h-full overflow-hidden flex flex-col p-4 md:p-6">
+    <ctx-confirm-action />
+
+    <div class="ui-pane-body h-full p-3.5 md:p-7">
       @if (showWorkspaceError()) {
         <ctx-query-error-state
           class="flex-1 min-h-0"
@@ -71,7 +71,9 @@ const EMPTY_WORKSPACE_STATS: WorkspaceStats = {
           <hlm-skeleton class="h-2.5 w-28 mb-2"></hlm-skeleton>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-6">
             @for (item of summarySkeletonItems; track item) {
-              <div class="rounded-lg border bg-card px-3 py-2.5">
+              <div
+                class="rounded-xl border border-border/70 bg-card text-card-foreground p-4 shadow-xs"
+              >
                 <hlm-skeleton class="h-2.5 w-20 mb-2"></hlm-skeleton>
                 <hlm-skeleton class="h-5 w-14"></hlm-skeleton>
               </div>
@@ -111,8 +113,12 @@ const EMPTY_WORKSPACE_STATS: WorkspaceStats = {
 
               <button
                 type="button"
-                class="size-9 rounded-md border border-destructive/30 text-destructive hover:bg-destructive/10 flex items-center justify-center shrink-0 mt-5"
+                hlmBtn
+                size="icon"
+                variant="destructive"
+                class="mt-4"
                 aria-label="Delete workspace"
+                [disabled]="deleteWorkspaceMutation.isPending()"
                 title="Delete"
                 (click)="deleteWorkspace()"
               >
@@ -120,118 +126,39 @@ const EMPTY_WORKSPACE_STATS: WorkspaceStats = {
               </button>
             </div>
           } @else {
-            <div class="text-meta uppercase tracking-widest text-muted-foreground font-semibold">
-              Workspace
-            </div>
-            <h1 class="text-2xl font-semibold tracking-tight mt-1">Default workspace</h1>
+            <div class="ui-page-kicker">Workspace</div>
+            <h1 class="ui-page-title mt-1">Default workspace</h1>
           }
         </div>
 
         @if (workspace()) {
-          <div class="mt-6 flex-1 min-h-0 overflow-auto pr-1 pb-2">
+          <div class="mt-4 pb-2">
             <div
               class="text-meta uppercase tracking-label text-muted-foreground font-semibold mb-2"
             >
               Workspace summary
             </div>
 
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-6">
-              <div class="rounded-lg border bg-card px-3 py-2.5">
-                <div class="text-caption uppercase tracking-label text-muted-foreground">
-                  Total tracked
-                </div>
-                <div class="text-base font-semibold mt-1">{{ totalTracked() }}</div>
-                <div class="text-caption text-muted-foreground">{{ totalTrackedDecimal() }}</div>
-              </div>
-              <div class="rounded-lg border bg-card px-3 py-2.5">
-                <div class="text-caption uppercase tracking-label text-muted-foreground">
-                  Contexts
-                </div>
-                <div class="text-base font-semibold mt-1">
-                  {{ workspaceStats().contexts.length }}
-                </div>
-              </div>
-              <div class="rounded-lg border bg-card px-3 py-2.5">
-                <div class="text-caption uppercase tracking-label text-muted-foreground">
-                  Sessions
-                </div>
-                <div class="text-base font-semibold mt-1">
-                  {{ workspaceStats().totalSessions }}
-                </div>
-              </div>
-              <div class="rounded-lg border bg-card px-3 py-2.5">
-                <div class="text-caption uppercase tracking-label text-muted-foreground">
-                  Top context
-                </div>
-                <div class="text-sm font-medium mt-1 truncate">{{ topContext() }}</div>
-              </div>
-            </div>
-
-            <div class="ui-tablist mb-4" role="tablist" aria-label="Workspace summary view">
-              <button
-                type="button"
-                id="workspace-contexts-tab"
-                class="ui-tab"
-                role="tab"
-                aria-controls="workspace-summary-panel"
-                [attr.aria-selected]="summaryView() === 'contexts'"
-                (click)="selectSummaryView('contexts')"
-              >
-                Contexts
-              </button>
-              <button
-                type="button"
-                id="workspace-projects-tab"
-                class="ui-tab"
-                role="tab"
-                aria-controls="workspace-summary-panel"
-                [attr.aria-selected]="summaryView() === 'projects'"
-                (click)="selectSummaryView('projects')"
-              >
-                Projects
-              </button>
-              <button
-                type="button"
-                id="workspace-insights-tab"
-                class="ui-tab"
-                role="tab"
-                aria-controls="workspace-summary-panel"
-                [attr.aria-selected]="summaryView() === 'insights'"
-                (click)="selectSummaryView('insights')"
-              >
-                Insights
-              </button>
-            </div>
-
-            @if (summaryView() !== 'insights') {
-              <ctx-distribution
-                class="block mb-6"
-                [label]="distributionLabel()"
-                [items]="activeDistribution()"
-                emptyMessage="No tracked time in this workspace."
-              ></ctx-distribution>
-            }
-
-            <div
-              id="workspace-summary-panel"
-              role="tabpanel"
-              [attr.aria-labelledby]="summaryViewTabId()"
-            >
-              @if (summaryView() === 'contexts') {
-                <ctx-context-list
-                  [items]="largeSummaryContexts()"
-                  [group]="groupedSummaryContext()"
-                  emptyMessage="No contexts tracked in this workspace."
-                ></ctx-context-list>
-              } @else if (summaryView() === 'projects') {
-                <ctx-project-time-list
-                  [items]="projectSummaries()"
-                  emptyMessage="No projects tracked in this workspace."
-                ></ctx-project-time-list>
-              } @else {
-                <ctx-dashboard-slot [workspaceId]="activeWorkspaceId()" type="workspace" />
-              }
-            </div>
+            <ctx-tracking-summary
+              [total]="totalTracked()"
+              [decimal]="totalTrackedDecimal()"
+              [contexts]="workspaceStats().contexts.length"
+              [sessions]="workspaceStats().totalSessions"
+              [top]="topContext()"
+              [(view)]="summaryView"
+              label="Workspace summary view"
+              emptyMessage="No tracked time in this workspace."
+              emptyContexts="No contexts tracked in this workspace."
+              emptyProjects="No projects tracked in this workspace."
+              [items]="largeSummaryContexts()"
+              [distribution]="distributionContexts()"
+              [projects]="projectSummaries()"
+              [group]="groupedSummaryContext()"
+              ><ng-template
+                ><ctx-dashboard-slot
+                  [workspaceId]="activeWorkspaceId()"
+                  type="workspace" /></ng-template
+            ></ctx-tracking-summary>
           </div>
         }
       }
@@ -241,7 +168,7 @@ const EMPTY_WORKSPACE_STATS: WorkspaceStats = {
     :host {
       display: block;
       width: 100%;
-      max-width: 1000px;
+      max-width: 80rem;
       height: 100%;
       min-height: 0;
     }
@@ -250,7 +177,7 @@ const EMPTY_WORKSPACE_STATS: WorkspaceStats = {
 export class WorkspaceComponent {
   readonly summarySkeletonItems = [0, 1, 2, 3];
   readonly contextSkeletonItems = [0, 1, 2];
-  readonly summaryView = signal<SummaryView>('contexts');
+  readonly summaryView = signal<string | undefined>('contexts');
   private readonly route = inject(ActivatedRoute);
   private readonly store = inject(Store);
   private readonly workspaceQueries = inject(WorkspaceQueries);
@@ -328,7 +255,7 @@ export class WorkspaceComponent {
 
     const contexts = this.workspaceStats()
       .contextStats.filter((stats) => stats.duration > 0)
-      .map((stats) => {
+      .map((stats, index) => {
         const context = contextsById.get(stats.contextId);
 
         return {
@@ -339,7 +266,7 @@ export class WorkspaceComponent {
           durationValue: stats.duration,
           sessions: stats.intervalCount,
           percentage: stats.percentage,
-          color: colorHash(stats.contextId),
+          color: chartColor(index),
           archived: context?.archived ?? false,
           project: context?.project,
         };
@@ -378,7 +305,7 @@ export class WorkspaceComponent {
         (percentage, context) => percentage + context.percentage,
         0,
       ),
-      color: '#94a3b8',
+      color: 'var(--muted-foreground)',
       groupedCount: groupedContexts.length,
       items: groupedContexts,
     };
@@ -390,28 +317,12 @@ export class WorkspaceComponent {
       : this.allSummaryContexts();
   });
   readonly projectSummaries = computed<ProjectTimeListItem[]>(() =>
-    summarizeContextsByProject(this.workspaceStats()).map((summary) => ({
+    summarizeContextsByProject(this.workspaceStats()).map((summary, index) => ({
       ...summary,
       duration: durationAsHM(summary.duration).trim() || '0m',
-      color: summary.id === UNASSIGNED_PROJECT_ID ? '#94a3b8' : colorHash(`project:${summary.id}`),
+      color: summary.id === UNASSIGNED_PROJECT_ID ? 'var(--muted-foreground)' : chartColor(index),
     })),
   );
-  readonly projectDistribution = computed<DistributionItem[]>(() =>
-    this.projectSummaries().map((project) => ({
-      id: project.id,
-      name: project.name,
-      duration: project.duration,
-      percentage: project.percentage,
-      color: project.color,
-    })),
-  );
-  readonly activeDistribution = computed(() =>
-    this.summaryView() === 'contexts' ? this.distributionContexts() : this.projectDistribution(),
-  );
-  readonly distributionLabel = computed(() =>
-    this.summaryView() === 'contexts' ? 'Context distribution' : 'Project distribution',
-  );
-  readonly summaryViewTabId = computed(() => `workspace-${this.summaryView()}-tab`);
   readonly totalTracked = computed(
     () => durationAsHM(this.workspaceStats().totalDuration).trim() || '0m',
   );
@@ -420,30 +331,34 @@ export class WorkspaceComponent {
   );
   readonly topContext = computed(() => this.allSummaryContexts()[0]?.name ?? '-');
 
-  selectSummaryView(view: SummaryView): void {
-    this.summaryView.set(view);
+  saveWorkspaceName({ value, ...callbacks }: EditRequest<NameSaveValue>): void {
+    const workspace = this.workspace();
+    if (!workspace) {
+      callbacks.onError();
+      return;
+    }
+
+    this.updateWorkspaceMutation.mutate(
+      {
+        ...workspace,
+        name: value.name,
+        description: value.description,
+      },
+      callbacks,
+    );
   }
 
-  saveWorkspaceName(value: NameSaveValue): void {
+  readonly confirm = viewChild.required(ConfirmActionComponent);
+
+  async deleteWorkspace(): Promise<void> {
     const workspace = this.workspace();
     if (!workspace) {
       return;
     }
 
-    this.updateWorkspaceMutation.mutate({
-      ...workspace,
-      name: value.name,
-      description: value.description,
-    });
-  }
-
-  deleteWorkspace(): void {
-    const workspace = this.workspace();
-    if (!workspace) {
-      return;
+    if (await this.confirm().ask(`Delete workspace "${workspace.name}"?`, 'Delete')) {
+      this.deleteWorkspaceMutation.mutate(workspace.id);
     }
-
-    this.deleteWorkspaceMutation.mutate(workspace.id);
   }
 
   retryWorkspaceData(): void {

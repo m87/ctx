@@ -7,7 +7,7 @@ import { LinkRulesService, LinkRuleValues } from './link-rules.service';
     @for (part of parts(); track $index) {
       @if (part.href; as href) {
         <a
-          class="text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+          class="relative text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
           [href]="href"
           target="_blank"
           rel="noopener noreferrer"

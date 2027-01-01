@@ -1,3 +1,5 @@
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideChevronDown, lucideLayers } from '@ng-icons/lucide';
 import { Component, input, output, signal } from '@angular/core';
 import { LinkifiedTextComponent } from '../shared/linkified-text.component';
 import { ContextListGroupItemComponent } from './context-list-group-item.component';
@@ -16,48 +18,49 @@ export interface ContextListGroup {
 
 @Component({
   selector: 'ctx-context-list-group',
-  imports: [ContextListGroupItemComponent, LinkifiedTextComponent],
+  providers: [provideIcons({ lucideChevronDown, lucideLayers })],
+  imports: [NgIcon, ContextListGroupItemComponent, LinkifiedTextComponent],
   template: `
-    <div class="flex flex-col gap-2">
-      <div
-        class="rounded-lg border bg-card p-3 hover:bg-muted/30 transition-colors cursor-pointer"
-        role="button"
-        tabindex="0"
-        [attr.aria-expanded]="expanded()"
-        (click)="toggle()"
-        (keydown.enter)="toggle()"
-        (keydown.space)="$event.preventDefault(); toggle()"
-      >
-        <div class="flex items-center gap-2 mb-2">
-          <span class="w-2 h-2 rounded-sm shrink-0" [style.background-color]="group().color"></span>
-          <span class="text-sm font-medium flex-1 truncate">
-            <ctx-linkified-text [text]="group().name" />
-          </span>
-          <span class="text-xs text-muted-foreground">{{ group().duration }}</span>
+    <div>
+      <div class="tracking-columns tracking-row">
+        <button
+          type="button"
+          class="tracking-link"
+          [attr.aria-label]="expanded() ? 'Hide smaller contexts' : 'Show smaller contexts'"
+          [attr.aria-expanded]="expanded()"
+          (click)="toggle()"
+        ></button>
+        <div class="flex min-w-0 items-center gap-3">
+          <span class="tracking-symbol"><ng-icon name="lucideLayers" /></span>
+          <div class="min-w-0">
+            <div class="truncate font-medium"><ctx-linkified-text [text]="group().name" /></div>
+            <div class="text-xs text-muted-foreground">
+              {{ group().groupedCount }} {{ group().groupedCount === 1 ? 'context' : 'contexts' }}
+            </div>
+          </div>
         </div>
-        <div class="h-1.5 rounded bg-muted/40 overflow-hidden">
-          <div
-            class="h-full rounded"
-            [style.width.%]="boundedPercentage(group().percentage)"
-            [style.background-color]="group().color"
-          ></div>
+        <span class="hidden text-center text-xs text-muted-foreground @2xl:block">{{
+          group().sessions
+        }}</span>
+        <div class="hidden items-center gap-3 text-xs text-muted-foreground @2xl:flex">
+          <div class="h-1.5 flex-1 rounded-full bg-muted">
+            <div
+              class="h-full rounded-full"
+              [style.width.%]="boundedPercentage(group().percentage)"
+              [style.background-color]="group().color"
+            ></div>
+          </div>
+          <span class="w-12 text-right"
+            >{{ boundedPercentage(group().percentage).toFixed(1) }}%</span
+          >
         </div>
-        <div class="mt-2 text-caption text-muted-foreground">
-          {{ group().sessions }} {{ group().sessions === 1 ? 'session' : 'sessions' }} ·
-          {{ boundedPercentage(group().percentage).toFixed(1) }}%
-        </div>
-        <div class="mt-2 text-caption text-muted-foreground">
-          {{
-            expanded()
-              ? 'Hide smaller contexts'
-              : 'Show ' +
-                group().groupedCount +
-                ' smaller ' +
-                (group().groupedCount === 1 ? 'context' : 'contexts')
-          }}
-        </div>
+        <span class="text-right font-semibold">{{ group().duration }}</span>
+        <ng-icon
+          name="lucideChevronDown"
+          class="justify-self-center text-muted-foreground transition-transform"
+          [class.rotate-180]="expanded()"
+        />
       </div>
-
       @if (expanded()) {
         @for (item of group().items; track item.id) {
           <ctx-context-list-group-item

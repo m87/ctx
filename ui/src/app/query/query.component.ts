@@ -1,4 +1,6 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { ConfirmActionComponent } from '../shared/confirm-action.component';
+import { viewChild, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -17,26 +19,35 @@ import { QuerySummaryComponent } from './query-summary.component';
 
 @Component({
   selector: 'ctx-query',
-  imports: [NgIcon, QueryFormComponent, QuerySummaryComponent],
+  imports: [
+    HlmButtonImports,
+    ConfirmActionComponent,
+    NgIcon,
+    QueryFormComponent,
+    QuerySummaryComponent,
+  ],
   providers: [provideIcons({ lucideTrash2 })],
   template: `
+    <ctx-confirm-action />
+
     <div class="h-full w-full overflow-y-auto p-4 md:p-6">
       <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
         @if (savedQueryId()) {
           <header>
             <div class="flex items-start justify-between gap-4">
               <div class="min-w-0">
-                <div class="text-meta font-semibold uppercase tracking-label text-muted-foreground">
-                  Saved query
-                </div>
-                <h1 class="mt-1 truncate text-2xl font-semibold tracking-tight">
+                <div class="ui-page-kicker">Saved query</div>
+                <h1 class="ui-page-title mt-1">
                   {{ savedQueryQuery.data()?.name ?? 'Loading query…' }}
                 </h1>
               </div>
               @if (savedQueryQuery.data(); as savedQuery) {
                 <button
                   type="button"
-                  class="mt-1 flex size-9 shrink-0 items-center justify-center rounded-md border border-destructive/30 text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                  hlmBtn
+                  size="icon"
+                  variant="destructive"
+                  class="mt-4"
                   [disabled]="deleteSavedQueryMutation.isPending()"
                   [attr.aria-label]="'Delete query ' + savedQuery.name"
                   title="Delete query"
@@ -54,7 +65,7 @@ import { QuerySummaryComponent } from './query-summary.component';
           </header>
         } @else {
           <header>
-            <h1 class="text-2xl font-semibold tracking-tight">Query</h1>
+            <h1 class="ui-page-title">Query</h1>
             <p class="mt-1 max-w-2xl text-sm text-muted-foreground">
               Explore workspace contexts and save useful queries for later.
             </p>
@@ -224,12 +235,14 @@ export class QueryComponent {
     this.createSavedQueryMutation.mutate({ workspaceId, name, query });
   }
 
-  deleteSavedQuery(): void {
+  readonly confirm = viewChild.required(ConfirmActionComponent);
+
+  async deleteSavedQuery(): Promise<void> {
     const query = this.savedQueryQuery.data();
     if (!query || this.deleteSavedQueryMutation.isPending()) {
       return;
     }
-    if (!window.confirm(`Delete query "${query.name}"?`)) {
+    if (!(await this.confirm().ask(`Delete query "${query.name}"?`, 'Delete'))) {
       return;
     }
     this.deleteSavedQueryMutation.mutate(query);

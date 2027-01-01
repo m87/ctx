@@ -1,5 +1,6 @@
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideChevronDown, lucideCode } from '@ng-icons/lucide';
 import { Component, input, output, signal } from '@angular/core';
-import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
@@ -11,12 +12,13 @@ import {
 
 @Component({
   selector: 'ctx-text-widget-properties',
-  imports: [HlmButtonImports, HlmInputImports, HlmLabelImports, HlmTextareaImports],
-  host: { class: 'block min-h-0 overflow-y-auto' },
+  providers: [provideIcons({ lucideChevronDown, lucideCode })],
+  imports: [NgIcon, HlmInputImports, HlmLabelImports, HlmTextareaImports],
+  host: { class: 'block min-w-0' },
   template: `
-    <div class="flex flex-col gap-4 p-3">
-      <div class="ui-field">
-        <label hlmLabel [for]="fieldId('text')">Text</label>
+    <div class="flex flex-col gap-3.5 p-3.5">
+      <div class="ui-field min-w-0 gap-1.5">
+        <label hlmLabel class="text-xs font-medium" [for]="fieldId('text')">Text</label>
         <textarea
           hlmTextarea
           class="dashboard-field-control min-h-28 resize-y"
@@ -29,15 +31,17 @@ import {
         ></textarea>
       </div>
       <section
-        class="flex flex-col gap-3 border-t border-border/65 pt-4"
+        class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5"
         aria-label="Text appearance"
       >
         <h4 class="ui-section-label">Appearance</h4>
         <div class="grid grid-cols-2 gap-3">
-          <div class="ui-field">
-            <label hlmLabel [for]="fieldId('horizontal')">Horizontal</label>
+          <div class="ui-field min-w-0 gap-1.5">
+            <label hlmLabel class="text-xs font-medium" [for]="fieldId('horizontal')"
+              >Horizontal</label
+            >
             <select
-              class="ui-select-trigger w-full"
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
               [id]="fieldId('horizontal')"
               [value]="widget().properties.horizontalAlign ?? 'left'"
               [disabled]="disabled()"
@@ -48,10 +52,10 @@ import {
               <option value="right">Right</option>
             </select>
           </div>
-          <div class="ui-field">
-            <label hlmLabel [for]="fieldId('vertical')">Vertical</label>
+          <div class="ui-field min-w-0 gap-1.5">
+            <label hlmLabel class="text-xs font-medium" [for]="fieldId('vertical')">Vertical</label>
             <select
-              class="ui-select-trigger w-full"
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
               [id]="fieldId('vertical')"
               [value]="widget().properties.verticalAlign ?? 'top'"
               [disabled]="disabled()"
@@ -63,11 +67,13 @@ import {
             </select>
           </div>
         </div>
-        <div class="ui-field">
-          <label hlmLabel [for]="fieldId('font-size')">Font size (px)</label>
+        <div class="ui-field min-w-0 gap-1.5">
+          <label hlmLabel class="text-xs font-medium" [for]="fieldId('font-size')"
+            >Font size (px)</label
+          >
           <input
             hlmInput
-            class="dashboard-field-control h-9"
+            class="dashboard-field-control h-9 text-dense"
             type="number"
             step="1"
             [id]="fieldId('font-size')"
@@ -89,15 +95,19 @@ import {
       </section>
       <details class="border-t border-border/65 pt-3">
         <summary
-          class="cursor-pointer rounded-md text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="flex list-none items-center gap-2 cursor-pointer rounded-lg border border-border/70 bg-muted/40 px-2.5 py-2 text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Widget query
+          <ng-icon name="lucideCode" class="text-sm text-muted-foreground" /> Widget query
+          <ng-icon
+            name="lucideChevronDown"
+            class="ml-auto text-sm text-muted-foreground transition-transform in-open:rotate-180"
+          />
         </summary>
-        <div class="ui-field mt-3">
-          <label hlmLabel [for]="fieldId('query')">Query</label>
+        <div class="ui-field mt-3 min-w-0 gap-1.5">
+          <label hlmLabel class="text-xs font-medium" [for]="fieldId('query')">Query</label>
           <textarea
             hlmTextarea
-            class="dashboard-field-control min-h-24 resize-y"
+            class="dashboard-field-control min-h-24 resize-y font-mono text-xs"
             [id]="fieldId('query')"
             [value]="widget().query"
             [disabled]="disabled()"
@@ -106,16 +116,6 @@ import {
           ></textarea>
         </div>
       </details>
-      <button
-        hlmBtn
-        type="button"
-        variant="ghost"
-        class="justify-start text-destructive"
-        [disabled]="disabled()"
-        (click)="deleteRequested.emit()"
-      >
-        Delete widget
-      </button>
     </div>
   `,
 })
@@ -125,7 +125,6 @@ export class TextWidgetPropertiesComponent {
   readonly idSuffix = input('');
   readonly queryChange = output<string>();
   readonly propertiesChange = output<TextWidgetProperties>();
-  readonly deleteRequested = output<void>();
   readonly fontSize = TEXT_WIDGET_FONT_SIZE;
   readonly fontSizeError = signal(false);
 

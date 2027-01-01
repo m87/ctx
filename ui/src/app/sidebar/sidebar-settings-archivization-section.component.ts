@@ -1,4 +1,8 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HlmBadge } from '@spartan-ng/helm/badge';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { ConfirmActionComponent } from '../shared/confirm-action.component';
+import { viewChild, Component, computed, inject, signal } from '@angular/core';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ContextMutations } from '../../api/context/context.mutations';
@@ -13,19 +17,26 @@ const MAX_ARCHIVE_DAYS = 365000;
 
 @Component({
   selector: 'ctx-sidebar-settings-archivization-section',
-  imports: [HlmSkeletonImports, QueryErrorStateComponent],
+  imports: [
+    HlmBadge,
+    HlmInputImports,
+    HlmButton,
+    ConfirmActionComponent,
+    HlmSkeletonImports,
+    QueryErrorStateComponent,
+  ],
   template: `
-    <div class="space-y-6">
+    <ctx-confirm-action />
+
+    <div class="space-y-4">
       <div class="space-y-1.5">
         <div class="flex items-center gap-2">
-          <div class="text-foreground font-medium text-lead">Archive inactive contexts</div>
-          <span
-            class="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-caption font-medium uppercase tracking-label text-muted-foreground"
-          >
+          <div class="text-card-foreground text-sm font-semibold">Archive inactive contexts</div>
+          <span hlmBadge variant="outline" class="text-meta text-muted-foreground">
             Workspace
           </span>
         </div>
-        <div class="text-dense sm:text-sm">
+        <div class="text-dense">
           Archive every context whose latest interval is older than the selected threshold. Contexts
           without intervals and already archived contexts are ignored.
         </div>
@@ -37,11 +48,12 @@ const MAX_ARCHIVE_DAYS = 365000;
         </label>
         <div class="flex items-center gap-2">
           <input
+            hlmInput
             id="archive-older-than-days"
             type="text"
             inputmode="numeric"
             autocomplete="off"
-            class="h-10 w-32 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            class="w-32 bg-background text-foreground"
             [value]="daysInput()"
             [attr.aria-invalid]="!validDays()"
             (input)="setDaysInput($event)"
@@ -87,16 +99,16 @@ const MAX_ARCHIVE_DAYS = 365000;
 
             <div class="flex items-center justify-between gap-3">
               <div class="text-foreground font-medium text-sm">Contexts to archive</div>
-              <span class="rounded-full border bg-muted/40 px-2 py-0.5 text-meta font-medium">
+              <span hlmBadge variant="outline" class="text-meta text-muted-foreground">
                 {{ preview.contexts.length }}
               </span>
             </div>
 
             @if (preview.contexts.length > 0) {
-              <div class="space-y-2">
+              <div class="tracking-list">
                 @for (context of preview.contexts; track context.id) {
-                  <div class="rounded-lg border bg-card p-3">
-                    <div class="flex items-start justify-between gap-3">
+                  <div class="tracking-row tracking-detail">
+                    <div class="flex min-w-0 flex-1 items-center justify-between gap-3">
                       <div class="min-w-0">
                         <div class="font-medium text-foreground truncate">{{ context.name }}</div>
                         @if (context.project; as project) {
@@ -116,7 +128,8 @@ const MAX_ARCHIVE_DAYS = 365000;
 
               <button
                 type="button"
-                class="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                hlmBtn
+                variant="destructive"
                 [disabled]="archiveMutation.isPending() || archiveCandidatesQuery.isFetching()"
                 (click)="archiveContexts()"
               >
@@ -136,10 +149,7 @@ const MAX_ARCHIVE_DAYS = 365000;
       }
 
       @if (lastArchivedCount() !== null) {
-        <div
-          class="rounded-md border border-success/40 bg-success/5 p-3 text-dense text-success"
-          aria-live="polite"
-        >
+        <div class="ui-notice ui-notice-success" aria-live="polite">
           Archived {{ lastArchivedCount() }}
           {{ lastArchivedCount() === 1 ? 'context' : 'contexts' }}.
         </div>
@@ -180,7 +190,9 @@ export class SidebarSettingsArchivizationSectionComponent {
     this.lastArchivedCount.set(null);
   }
 
-  archiveContexts(): void {
+  readonly confirm = viewChild.required(ConfirmActionComponent);
+
+  async archiveContexts(): Promise<void> {
     const workspaceId = this.activeWorkspaceId();
     const olderThanDays = this.olderThanDays();
     const count = this.archiveCandidatesQuery.data()?.contexts.length ?? 0;
@@ -188,7 +200,12 @@ export class SidebarSettingsArchivizationSectionComponent {
       return;
     }
 
-    if (!window.confirm(`Archive ${count} ${count === 1 ? 'context' : 'contexts'}?`)) {
+    if (
+      !(await this.confirm().ask(
+        `Archive ${count} ${count === 1 ? 'context' : 'contexts'}?`,
+        'Archive',
+      ))
+    ) {
       return;
     }
 

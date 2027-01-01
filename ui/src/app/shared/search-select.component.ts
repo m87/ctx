@@ -1,4 +1,5 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideSearch } from '@ng-icons/lucide';
 
@@ -13,7 +14,7 @@ export interface SearchSelectOption {
 
 @Component({
   selector: 'ctx-search-select',
-  imports: [NgIcon],
+  imports: [NgIcon, HlmInputImports],
   providers: [provideIcons({ lucideCheck, lucideSearch })],
   host: {
     class: 'block min-w-0',
@@ -23,14 +24,14 @@ export interface SearchSelectOption {
       [class]="
         embedded()
           ? 'overflow-hidden bg-transparent'
-          : 'overflow-hidden rounded-xl border border-input bg-background shadow-xs transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50'
+          : 'overflow-hidden rounded-xl border border-input bg-popover text-popover-foreground shadow-xs'
       "
       [class.pointer-events-none]="disabled()"
       [class.opacity-60]="disabled()"
       [attr.aria-busy]="disabled()"
     >
       @if (showSearch()) {
-        <div class="flex h-11 items-center gap-2.5 border-b border-border/70 px-3">
+        <div class="ui-panel-search text-muted-foreground">
           <ng-icon name="lucideSearch" class="shrink-0 text-sm text-muted-foreground"></ng-icon>
           <input
             [id]="inputId()"
@@ -39,7 +40,8 @@ export interface SearchSelectOption {
             aria-autocomplete="list"
             aria-expanded="true"
             autocomplete="off"
-            class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            hlmInput
+            class="ui-panel-search-input"
             [attr.aria-label]="ariaLabel()"
             [attr.aria-controls]="listboxId()"
             [attr.aria-activedescendant]="activeOptionId()"
@@ -54,7 +56,7 @@ export interface SearchSelectOption {
 
       <div
         [id]="listboxId()"
-        class="max-h-56 overflow-y-auto p-1.5"
+        class="ui-panel-list max-h-[min(14rem,35dvh)]"
         role="listbox"
         [attr.aria-label]="ariaLabel()"
       >
@@ -62,22 +64,24 @@ export interface SearchSelectOption {
           <button
             [id]="optionId(index)"
             type="button"
-            class="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-muted/70 focus-visible:bg-muted focus-visible:outline-none"
+            class="ui-option focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             role="option"
             [disabled]="disabled()"
             [attr.aria-selected]="value() === option.value"
-            [class.bg-muted]="value() === option.value || activeIndex() === index"
+            [class.is-selected]="
+              activeIndex() === index || (activeIndex() === -1 && value() === option.value)
+            "
             (click)="selectOption(option)"
             (mouseenter)="activeIndex.set(index)"
           >
             <span
-              class="size-2.5 shrink-0 rounded-full"
+              class="ui-option-dot"
               [style.background-color]="option.color ?? 'var(--muted-foreground)'"
               aria-hidden="true"
             ></span>
             <span class="min-w-0 flex-1">
               <span class="flex min-w-0 items-center gap-2">
-                <span class="min-w-0 truncate text-sm font-medium text-foreground">
+                <span class="min-w-0 truncate text-dense font-medium">
                   {{ option.label }}
                 </span>
                 @if (option.badge) {
@@ -108,6 +112,7 @@ export interface SearchSelectOption {
   `,
 })
 export class SearchSelectComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly inputId = input.required<string>();
   readonly options = input.required<readonly SearchSelectOption[]>();
   readonly value = input('');
@@ -155,11 +160,15 @@ export class SearchSelectComponent {
       const direction = event.key === 'ArrowDown' ? 1 : -1;
       const current = this.activeIndex();
       const next = current < 0 ? (direction > 0 ? 0 : options.length - 1) : current + direction;
-      this.activeIndex.set((next + options.length) % options.length);
+      const index = (next + options.length) % options.length;
+      this.activeIndex.set(index);
+      this.host.nativeElement
+        .querySelectorAll<HTMLElement>('[role="option"]')
+        [index]?.scrollIntoView?.({ block: 'nearest' });
       return;
     }
 
-    if (event.key === 'Enter' && this.activeIndex() >= 0) {
+    if (event.key === 'Enter' && this.activeOptionId() !== null) {
       event.preventDefault();
       this.selectOption(options[this.activeIndex()]);
     }

@@ -1,18 +1,13 @@
+import { TrackingSummaryComponent } from '../shared/tracking-summary.component';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ContextQueryResult } from '../../api/query/query.service';
 import { ContextListItem } from '../context/context-list-item.component';
-import { ContextListComponent } from '../context/context-list.component';
-import { DistributionComponent, DistributionItem } from '../shared/distribution.component';
-import {
-  ProjectTimeListComponent,
-  ProjectTimeListItem,
-} from '../shared/project-time-list.component';
+import { DistributionItem } from '../shared/distribution.component';
+import { ProjectTimeListItem } from '../shared/project-time-list.component';
 import { summarizeContextsByProject, UNASSIGNED_PROJECT_ID } from '../shared/project-time-summary';
 import { QueryErrorStateComponent } from '../shared/query-error-state.component';
-import { colorHash, durationAsDecimalHours, durationAsHM } from '../utils';
-
-type SummaryView = 'contexts' | 'projects';
+import { chartColor, durationAsDecimalHours, durationAsHM } from '../utils';
 
 export function contextQueryResultAsListItems(
   result: ContextQueryResult | null | undefined,
@@ -31,7 +26,6 @@ export function contextQueryResultAsListItems(
         duration: durationAsHM(stats?.duration ?? 0).trim() || '0m',
         durationValue: stats?.duration ?? 0,
         percentage: stats?.percentage ?? 0,
-        color: colorHash(context.id),
         sessions: stats?.intervalCount ?? 0,
         archived: context.archived ?? false,
         project: context.project,
@@ -41,18 +35,13 @@ export function contextQueryResultAsListItems(
       (left, right) =>
         (right.durationValue ?? 0) - (left.durationValue ?? 0) ||
         left.name.localeCompare(right.name),
-    );
+    )
+    .map((item, index) => ({ ...item, color: chartColor(index) }));
 }
 
 @Component({
   selector: 'ctx-query-summary',
-  imports: [
-    ContextListComponent,
-    DistributionComponent,
-    HlmSkeletonImports,
-    ProjectTimeListComponent,
-    QueryErrorStateComponent,
-  ],
+  imports: [TrackingSummaryComponent, HlmSkeletonImports, QueryErrorStateComponent],
   template: `
     @if (validationError(); as message) {
       <p class="text-sm text-destructive" role="alert">{{ message }}</p>
@@ -69,7 +58,9 @@ export function contextQueryResultAsListItems(
         <span class="sr-only">Loading query summary</span>
         <div class="mb-6 grid grid-cols-2 gap-2.5 md:grid-cols-4">
           @for (item of skeletonItems; track item) {
-            <div class="rounded-lg border bg-card px-3 py-2.5">
+            <div
+              class="rounded-xl border border-border/70 bg-card text-card-foreground p-4 shadow-xs"
+            >
               <hlm-skeleton class="mb-2 h-2.5 w-20"></hlm-skeleton>
               <hlm-skeleton class="h-5 w-14"></hlm-skeleton>
             </div>
@@ -84,86 +75,28 @@ export function contextQueryResultAsListItems(
         </div>
       </div>
     } @else {
-      <div class="mb-6 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-        <div class="rounded-lg border bg-card px-3 py-2.5">
-          <div class="text-caption uppercase tracking-label text-muted-foreground">
-            Total tracked
-          </div>
-          <div class="mt-1 text-base font-semibold">{{ totalTracked() }}</div>
-          <div class="text-caption text-muted-foreground">{{ totalTrackedDecimal() }}</div>
-        </div>
-        <div class="rounded-lg border bg-card px-3 py-2.5">
-          <div class="text-caption uppercase tracking-label text-muted-foreground">Contexts</div>
-          <div class="mt-1 text-base font-semibold">{{ contexts().length }}</div>
-        </div>
-        <div class="rounded-lg border bg-card px-3 py-2.5">
-          <div class="text-caption uppercase tracking-label text-muted-foreground">Sessions</div>
-          <div class="mt-1 text-base font-semibold">{{ result()?.totalSessions ?? 0 }}</div>
-        </div>
-        <div class="rounded-lg border bg-card px-3 py-2.5">
-          <div class="text-caption uppercase tracking-label text-muted-foreground">Top context</div>
-          <div class="mt-1 truncate text-sm font-medium">{{ topContext() }}</div>
-        </div>
-      </div>
-
-      <div class="ui-tablist mb-4" role="tablist" aria-label="Query summary view">
-        <button
-          type="button"
-          id="query-contexts-tab"
-          class="ui-tab"
-          role="tab"
-          aria-controls="query-summary-panel"
-          [attr.aria-selected]="summaryView() === 'contexts'"
-          (click)="summaryView.set('contexts')"
-        >
-          Contexts
-        </button>
-        <button
-          type="button"
-          id="query-projects-tab"
-          class="ui-tab"
-          role="tab"
-          aria-controls="query-summary-panel"
-          [attr.aria-selected]="summaryView() === 'projects'"
-          (click)="summaryView.set('projects')"
-        >
-          Projects
-        </button>
-      </div>
-
-      <ctx-distribution
-        class="mb-6 block"
-        [label]="summaryView() === 'contexts' ? 'Context distribution' : 'Project distribution'"
-        [items]="activeDistribution()"
+      <ctx-tracking-summary
+        [total]="totalTracked()"
+        [decimal]="totalTrackedDecimal()"
+        [contexts]="contexts().length"
+        [sessions]="result()?.totalSessions ?? 0"
+        [top]="topContext()"
+        [(view)]="summaryView"
+        label="Query summary view"
         emptyMessage="No tracked time for this query."
-      ></ctx-distribution>
-
-      <div
-        id="query-summary-panel"
-        role="tabpanel"
-        [attr.aria-labelledby]="
-          summaryView() === 'contexts' ? 'query-contexts-tab' : 'query-projects-tab'
-        "
-      >
-        @if (summaryView() === 'contexts') {
-          <ctx-context-list
-            [items]="contexts()"
-            emptyMessage="No contexts match this query."
-          ></ctx-context-list>
-        } @else {
-          <ctx-project-time-list
-            [items]="projects()"
-            emptyMessage="No tracked projects match this query."
-          ></ctx-project-time-list>
-        }
-      </div>
+        emptyContexts="No contexts match this query."
+        emptyProjects="No tracked projects match this query."
+        [items]="contexts()"
+        [distribution]="contextDistribution()"
+        [projects]="projects()"
+      ></ctx-tracking-summary>
     }
   `,
 })
 export class QuerySummaryComponent {
   readonly skeletonItems = [0, 1, 2, 3];
   readonly contextSkeletonItems = [0, 1, 2];
-  readonly summaryView = signal<SummaryView>('contexts');
+  readonly summaryView = signal<string | undefined>('contexts');
   readonly result = input<ContextQueryResult | null>(null);
   readonly loading = input(false);
   readonly validationError = input<string | null>(null);
@@ -179,41 +112,20 @@ export class QuerySummaryComponent {
   );
 
   readonly contextDistribution = computed<DistributionItem[]>(() =>
-    this.contexts()
-      .filter((context) => (context.durationValue ?? 0) > 0)
-      .map((context) => ({
-        id: context.id,
-        name: context.name,
-        duration: context.duration,
-        percentage: context.percentage,
-        color: context.color,
-      })),
+    this.contexts().filter((context) => (context.durationValue ?? 0) > 0),
   );
 
   readonly projects = computed<ProjectTimeListItem[]>(() =>
-    summarizeContextsByProject(this.result() ?? { contexts: [], contextStats: [] }).map(
-      (project) => ({
-        ...project,
-        duration: durationAsHM(project.duration).trim() || '0m',
-        color:
-          project.id === UNASSIGNED_PROJECT_ID ? '#94a3b8' : colorHash(`project:${project.id}`),
-      }),
-    ),
-  );
-
-  readonly projectDistribution = computed<DistributionItem[]>(() =>
-    this.projects().map((project) => ({
-      id: project.id,
-      name: project.name,
-      duration: project.duration,
-      percentage: project.percentage,
-      color: project.color,
+    summarizeContextsByProject({
+      contexts: this.result()?.contexts ?? [],
+      contextStats: this.result()?.contextStats ?? [],
+    }).map((project, index) => ({
+      ...project,
+      duration: durationAsHM(project.duration).trim() || '0m',
+      color: project.id === UNASSIGNED_PROJECT_ID ? 'var(--muted-foreground)' : chartColor(index),
     })),
   );
 
-  readonly activeDistribution = computed(() =>
-    this.summaryView() === 'contexts' ? this.contextDistribution() : this.projectDistribution(),
-  );
   readonly totalTracked = computed(
     () => durationAsHM(this.result()?.totalDuration ?? 0).trim() || '0m',
   );

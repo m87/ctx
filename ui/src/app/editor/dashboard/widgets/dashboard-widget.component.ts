@@ -1,3 +1,4 @@
+import { WidgetStatusComponent } from './widget-status.component';
 import { Component, computed, input } from '@angular/core';
 import { DashboardMetricResult } from '../../../../api/dashboard/dashboard.service';
 import { DashboardWidgetDefinition } from '../dashboard-definition';
@@ -11,6 +12,7 @@ import { AdvancedWidgetComponent } from './advanced-widget.component';
 @Component({
   selector: 'ctx-dashboard-widget',
   imports: [
+    WidgetStatusComponent,
     TextWidgetComponent,
     KpiWidgetComponent,
     GaugeWidgetComponent,
@@ -50,7 +52,7 @@ import { AdvancedWidgetComponent } from './advanced-widget.component';
             [editing]="editing()"
           />
         } @placeholder {
-          <p role="status" class="p-4 text-sm text-muted-foreground">Loading…</p>
+          <ctx-widget-status class="h-full p-3" state="loading" />
         }
       }
       @case ('bar') {

@@ -1,3 +1,4 @@
+import { HlmInputImports } from '@spartan-ng/helm/input';
 import { Component, ElementRef, effect, input, output, signal, viewChild } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSave, lucideX } from '@ng-icons/lucide';
@@ -107,11 +108,11 @@ function isInsideQuotedText(query: string, cursor: number): boolean {
 
 @Component({
   selector: 'ctx-query-form',
-  imports: [HlmButtonImports, NgIcon],
+  imports: [HlmInputImports, HlmButtonImports, NgIcon],
   providers: [provideIcons({ lucideSave, lucideX })],
   template: `
     <form
-      class="rounded-xl border bg-card shadow-sm transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20"
+      class="rounded-xl border border-border/70 bg-card text-card-foreground shadow-xs transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20"
       (submit)="submitQuery($event)"
     >
       <label for="context-query" class="sr-only">Context query</label>
@@ -143,16 +144,16 @@ function isInsideQuotedText(query: string, cursor: number): boolean {
               id="context-query-suggestions"
               role="listbox"
               aria-label="Query suggestions"
-              class="absolute top-[calc(100%+0.375rem)] left-0 z-50 max-h-56 min-w-44 overflow-auto rounded-lg border border-border/70 bg-popover/95 p-1 text-popover-foreground shadow-md backdrop-blur-sm"
+              class="ui-panel ui-panel-list absolute top-full mt-1.5 left-0 min-w-44 overflow-auto"
             >
               @for (suggestion of suggestions(); track suggestion; let suggestionIndex = $index) {
                 <button
                   type="button"
                   role="option"
-                  class="flex w-full rounded-md px-2.5 py-1.5 text-left font-mono text-sm outline-none hover:bg-muted"
+                  class="ui-option font-mono text-sm"
                   [id]="suggestionId(suggestionIndex)"
                   [attr.aria-selected]="activeSuggestionIndex() === suggestionIndex"
-                  [class.bg-muted]="activeSuggestionIndex() === suggestionIndex"
+                  [class.is-selected]="activeSuggestionIndex() === suggestionIndex"
                   (mouseenter)="activeSuggestionIndex.set(suggestionIndex)"
                   (mousedown)="$event.preventDefault()"
                   (click)="selectSuggestion(suggestion)"
@@ -166,7 +167,9 @@ function isInsideQuotedText(query: string, cursor: number): boolean {
         @if (query()) {
           <button
             type="button"
-            class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            hlmBtn
+            variant="ghost"
+            size="icon-sm"
             aria-label="Clear query"
             title="Clear query"
             (click)="clear.emit()"
@@ -180,6 +183,7 @@ function isInsideQuotedText(query: string, cursor: number): boolean {
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label for="saved-query-name" class="sr-only">Saved query name</label>
             <input
+              hlmInput
               #saveNameInput
               id="saved-query-name"
               type="text"

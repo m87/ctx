@@ -10,7 +10,11 @@ import { ContextListItem, ContextListItemComponent } from './context-list-item.c
   imports: [ContextListGroupComponent, ContextListItemComponent],
   template: `
     @if (items().length > 0 || group()) {
-      <div class="flex flex-col gap-2">
+      <div class="tracking-list">
+        <div class="tracking-columns tracking-head" aria-hidden="true">
+          <span>Context</span><span class="text-center">Sessions</span><span>Share</span
+          ><span class="text-right">Duration</span>
+        </div>
         @for (item of items(); track item.id) {
           <ctx-context-list-item
             [item]="item"
@@ -31,7 +35,7 @@ import { ContextListItem, ContextListItemComponent } from './context-list-item.c
         }
       </div>
     } @else if (emptyMessage()) {
-      <p class="text-xs text-muted-foreground">{{ emptyMessage() }}</p>
+      <p class="ui-empty-state">{{ emptyMessage() }}</p>
     }
   `,
 })

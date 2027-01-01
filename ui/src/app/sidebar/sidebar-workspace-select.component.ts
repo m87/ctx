@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Store } from '@ngxs/store';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { WorkspaceMutations } from '../../api/workspace/workspace.mutations';
@@ -24,6 +33,8 @@ let nextWorkspaceSelectId = 0;
     <div class="relative">
       <ctx-search-dropdown-select
         [inputId]="selectInputId"
+        [panelWidth]="variant() === 'verbose' ? '100%' : '16rem'"
+        [align]="variant() === 'verbose' ? 'start' : 'end'"
         [variant]="variant()"
         ariaLabel="Select workspace"
         placeholder="Select workspace…"
@@ -51,6 +62,8 @@ let nextWorkspaceSelectId = 0;
   `,
 })
 export class SidebarWorkspaceSelectComponent {
+  private readonly dropdown = viewChild.required(SearchDropdownSelectComponent);
+  readonly selected = output<void>();
   readonly selectInputId = `workspace-select-${nextWorkspaceSelectId++}`;
   readonly variant = input<SearchDropdownSelectVariant>('default');
   private readonly store = inject(Store);
@@ -98,8 +111,14 @@ export class SidebarWorkspaceSelectComponent {
     }
   });
 
+  open(): void {
+    const dropdown = this.dropdown();
+    if (!dropdown.open()) dropdown.toggle();
+  }
+
   selectWorkspace(workspaceId: string): void {
     this.store.dispatch(new SelectWorkspace(workspaceId));
+    this.selected.emit();
   }
 
   startAddWorkspace(): void {

@@ -1,3 +1,6 @@
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
+import { WidgetStatusComponent } from './widget-status.component';
 import { Component, computed, input, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -25,26 +28,38 @@ type Unit = 'ms' | 'count' | 'percent';
 
 @Component({
   selector: 'ctx-table-widget',
-  imports: [HlmButton, HlmTableImports, RouterLink],
-  host: { class: 'flex min-h-0 flex-1 flex-col gap-3' },
+  providers: [provideIcons({ lucideChevronLeft, lucideChevronRight })],
+  imports: [NgIcon, WidgetStatusComponent, HlmButton, HlmTableImports, RouterLink],
+  host: { class: 'flex min-h-0 flex-1 flex-col gap-2' },
   template: `
     <div hlmTableContainer class="min-h-0 flex-1 overflow-auto" [attr.aria-busy]="false">
       @if (result().table.totalRows === 0) {
-        <p class="p-4 text-sm text-muted-foreground">No matching groups.</p>
+        <ctx-widget-status class="h-full" message="No matching groups." />
       } @else {
         <table hlmTable class="text-xs">
-          <thead hlmTHead class="sticky top-0 bg-card">
+          <thead hlmTHead class="sticky top-0 z-10 bg-muted text-muted-foreground">
             <tr hlmTr>
               @for (header of table.getFlatHeaders(); track header.id) {
                 <th
                   hlmTh
                   scope="col"
-                  class="h-8"
+                  class="h-8 text-caption font-semibold uppercase tracking-label text-muted-foreground first:rounded-l-md last:rounded-r-md not-first:text-right"
                   [attr.aria-sort]="ariaSort(header.column.getIsSorted())"
                 >
-                  <button type="button" class="font-medium" (click)="header.column.toggleSorting()">
-                    {{ header.column.columnDef.header
-                    }}<span aria-hidden="true">{{ sortArrow(header.column.getIsSorted()) }}</span>
+                  <button
+                    hlmBtn
+                    size="sm"
+                    variant="ghost"
+                    type="button"
+                    class="h-7 px-0 text-caption uppercase tracking-label text-muted-foreground"
+                    (click)="header.column.toggleSorting()"
+                  >
+                    <span class="text-caption font-semibold"
+                      >{{ header.column.columnDef.header
+                      }}<span aria-hidden="true">{{
+                        sortArrow(header.column.getIsSorted())
+                      }}</span></span
+                    >
                   </button>
                 </th>
               }
@@ -53,8 +68,14 @@ type Unit = 'ms' | 'count' | 'percent';
           <tbody hlmTBody>
             @for (row of table.getRowModel().rows; track row.id) {
               <tr hlmTr class="border-border/60">
-                <th hlmTh scope="row" class="h-auto py-1 pr-2" [title]="row.original.label">
+                <th
+                  hlmTh
+                  scope="row"
+                  class="h-auto py-1.5 pr-2 text-xs"
+                  [title]="row.original.label"
+                >
                   <a
+                    class="block max-w-48 truncate rounded-sm focus-visible:ring-2 focus-visible:ring-ring [&[href]]:hover:underline"
                     [routerLink]="
                       row.original.entity
                         ? [
@@ -67,13 +88,18 @@ type Unit = 'ms' | 'count' | 'percent';
                   >
                 </th>
                 @for (column of visibleColumns(); track column.id) {
-                  <td hlmTd class="py-1 text-right tabular-nums">
+                  <td hlmTd class="py-1.5 text-right tabular-nums">
                     {{ format(row.original.values[column.id] ?? null, column) }}
                     @if (column.showBar && row.original.values[column.id] !== null) {
-                      <span
-                        class="ml-1 inline-block h-1 rounded-sm bg-primary align-middle"
-                        [style.width.%]="barWidth(row.original.values[column.id] ?? null, column)"
-                      ></span>
+                      <div
+                        class="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted"
+                        aria-hidden="true"
+                      >
+                        <span
+                          class="block h-full rounded-full bg-primary"
+                          [style.width.%]="barWidth(row.original.values[column.id] ?? null, column)"
+                        ></span>
+                      </div>
                     }
                   </td>
                 }
@@ -83,9 +109,9 @@ type Unit = 'ms' | 'count' | 'percent';
           @if (widget().properties.showSummary) {
             <tfoot hlmTFoot>
               <tr hlmTr class="border-border font-semibold">
-                <th hlmTh scope="row" class="h-auto py-1 pr-2">Total</th>
+                <th hlmTh scope="row" class="h-auto py-1.5 pr-2 text-xs">Total</th>
                 @for (column of visibleColumns(); track column.id) {
-                  <td hlmTd class="py-1 text-right tabular-nums">
+                  <td hlmTd class="py-1.5 text-right tabular-nums">
                     {{ format(result().table.summary[column.id] ?? null, column) }}
                   </td>
                 }
@@ -95,7 +121,7 @@ type Unit = 'ms' | 'count' | 'percent';
         </table>
       }
     </div>
-    <footer class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+    <footer class="dashboard-widget-footer tabular-nums">
       <span aria-live="polite">
         @if (result().table.totalRows) {
           {{ pageStart() }}–{{ pageEnd() }} of {{ result().table.totalRows }}
@@ -106,11 +132,13 @@ type Unit = 'ms' | 'count' | 'percent';
           hlmBtn
           type="button"
           variant="outline"
-          size="sm"
+          size="icon-sm"
+          class="size-7"
+          aria-label="Previous page"
           [disabled]="!table.getCanPreviousPage()"
           (click)="table.previousPage()"
         >
-          Previous
+          <ng-icon name="lucideChevronLeft" />
         </button>
         @if (table.getPageCount()) {
           <span class="px-1">{{ pageIndex() + 1 }} / {{ table.getPageCount() }}</span>
@@ -119,11 +147,13 @@ type Unit = 'ms' | 'count' | 'percent';
           hlmBtn
           type="button"
           variant="outline"
-          size="sm"
+          size="icon-sm"
+          class="size-7"
+          aria-label="Next page"
           [disabled]="!table.getCanNextPage()"
           (click)="table.nextPage()"
         >
-          Next
+          <ng-icon name="lucideChevronRight" />
         </button>
       </nav>
     </footer>

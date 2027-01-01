@@ -1,6 +1,8 @@
-import { Component, input, output } from '@angular/core';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmBadge } from '@spartan-ng/helm/badge';
+import { Component, input, output, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePause, lucidePlay } from '@ng-icons/lucide';
+import { lucideChevronDown, lucideFocus, lucidePause, lucidePlay } from '@ng-icons/lucide';
 import { RouterLink } from '@angular/router';
 import { ProjectMetadata } from '../../api/context/context.service';
 import { LinkifiedTextComponent } from '../shared/linkified-text.component';
@@ -25,78 +27,126 @@ export interface ContextListItem {
 
 @Component({
   selector: 'ctx-context-list-item',
-  imports: [NgIcon, RouterLink, LinkifiedTextComponent, ContextListProjectTagComponent],
-  providers: [provideIcons({ lucidePause, lucidePlay })],
+  imports: [
+    HlmBadge,
+    HlmButtonImports,
+    NgIcon,
+    RouterLink,
+    LinkifiedTextComponent,
+    ContextListProjectTagComponent,
+  ],
+  providers: [provideIcons({ lucideChevronDown, lucideFocus, lucidePause, lucidePlay })],
   template: `
-    <div
-      class="block cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/30 transition-colors"
-      [routerLink]="['/context', item().id]"
-      role="link"
-      tabindex="0"
-    >
-      <div class="flex items-center gap-2 mb-2">
-        <span class="w-2 h-2 rounded-sm shrink-0" [style.background-color]="item().color"></span>
-        <span class="text-sm font-medium flex-1 truncate">
-          <ctx-linkified-text [text]="item().name" [values]="item()" />
+    <div class="tracking-columns tracking-row gap-y-1">
+      <a
+        class="tracking-link"
+        [routerLink]="['/context', item().id]"
+        [attr.aria-label]="item().name"
+      ></a>
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="tracking-symbol">
+          <ng-icon name="lucideFocus" />
         </span>
-        @if (item().archived) {
-          <span class="text-caption font-medium rounded border px-1.5 py-0.5 text-muted-foreground">
-            Archived
-          </span>
-        }
-        <span class="text-xs text-muted-foreground">{{ item().duration }}</span>
-        @if (!item().archived) {
-          <button
-            type="button"
-            class="h-7 w-7 -my-1 -mr-1 shrink-0 rounded-md text-muted-foreground/70 hover:text-foreground hover:bg-muted transition-colors flex items-center justify-center"
-            [disabled]="startDisabled()"
-            [attr.aria-busy]="startPending()"
-            [attr.aria-label]="(active() ? 'Pause ' : 'Start ') + item().name"
-            [title]="(active() ? 'Pause ' : 'Start ') + item().name"
-            (click)="requestStart($event)"
-          >
-            @if (startPending()) {
-              <span
-                class="size-3.5 rounded-full border-2 border-current border-t-transparent animate-spin"
-                aria-hidden="true"
-              ></span>
-            } @else {
-              <ng-icon
-                [name]="active() ? 'lucidePause' : 'lucidePlay'"
-                class="text-dense pointer-events-none"
-              ></ng-icon>
-            }
-          </button>
-        }
-      </div>
-      <div class="h-1.5 rounded bg-muted/40 overflow-hidden">
-        <div
-          class="h-full rounded"
-          [style.width.%]="boundedPercentage(item().percentage)"
-          [style.background-color]="item().color"
-        ></div>
-      </div>
-      <div class="mt-2 flex items-start justify-between gap-2 text-caption text-muted-foreground">
-        <div class="min-w-0 flex flex-wrap gap-x-2 gap-y-1">
-          @if ((item().sessionRanges ?? []).length > 0) {
-            @for (session of item().sessionRanges ?? []; track session) {
-              <span>{{ session }}</span>
-            }
-          } @else if (item().sessions !== undefined) {
-            <span>
-              {{ item().sessions }}
-              {{ item().sessions === 1 ? 'session' : 'sessions' }} ·
-              {{ boundedPercentage(item().percentage).toFixed(1) }}%
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span class="min-w-0 truncate font-medium" [title]="item().name">
+              <ctx-linkified-text [text]="item().name" [values]="item()" />
             </span>
-          } @else {
-            <span>{{ boundedPercentage(item().percentage).toFixed(1) }}%</span>
+            @if (item().archived) {
+              <span hlmBadge variant="outline" class="text-caption text-muted-foreground"
+                >Archived</span
+              >
+            }
+          </div>
+          @if (item().project; as project) {
+            <ctx-context-list-project-tag class="mt-1" [project]="project" />
           }
         </div>
-        @if (item().project; as project) {
-          <ctx-context-list-project-tag [project]="project" />
+      </div>
+      @let ranges = item().sessionRanges ?? [];
+      <div
+        class="col-start-1 row-start-2 @2xl:block text-xs text-muted-foreground @2xl:col-start-2 @2xl:row-start-1 @2xl:text-center"
+        [class.hidden]="!ranges.length && item().sessions === undefined"
+      >
+        @if (ranges.length > 1) {
+          <button
+            hlmBtn
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="relative h-7 gap-1 px-1.5 text-xs -ml-1.5 @2xl:ml-0"
+            [attr.aria-expanded]="expanded()"
+            [attr.aria-label]="
+              (expanded() ? 'Hide intervals for ' : 'Show intervals for ') + item().name
+            "
+            (click)="toggleRanges()"
+          >
+            {{ ranges.length }} sessions
+            <ng-icon
+              name="lucideChevronDown"
+              class="transition-transform"
+              [class.rotate-180]="expanded()"
+            />
+          </button>
+        } @else if (ranges.length) {
+          {{ ranges[0] }}
+        } @else {
+          {{ item().sessions ?? '—' }}
+          <span class="@2xl:hidden">{{ item().sessions === 1 ? 'session' : 'sessions' }}</span>
         }
       </div>
+      <div
+        class="sr-only items-center gap-3 text-xs text-muted-foreground @2xl:not-sr-only @2xl:flex"
+      >
+        <div class="h-1.5 flex-1 rounded-full bg-muted">
+          <div
+            class="h-full rounded-full"
+            [style.width.%]="boundedPercentage(item().percentage)"
+            [style.background-color]="item().color"
+          ></div>
+        </div>
+        <span class="w-12 text-right">{{ boundedPercentage(item().percentage).toFixed(1) }}%</span>
+      </div>
+      <span class="text-right font-semibold">{{ item().duration }}</span>
+      @if (!item().archived) {
+        <button
+          hlmBtn
+          size="icon-sm"
+          variant="ghost"
+          type="button"
+          class="relative text-muted-foreground"
+          [class.text-success]="active()"
+          [class.bg-success/10]="active()"
+          [disabled]="startDisabled()"
+          [attr.aria-busy]="startPending()"
+          [attr.aria-label]="(active() ? 'Pause ' : 'Start ') + item().name"
+          [title]="(active() ? 'Pause ' : 'Start ') + item().name"
+          (click)="requestStart($event)"
+        >
+          @if (startPending()) {
+            <span
+              class="size-3.5 rounded-full border-2 border-current border-t-transparent animate-spin"
+              aria-hidden="true"
+            ></span>
+          } @else {
+            <ng-icon
+              [name]="active() ? 'lucidePause' : 'lucidePlay'"
+              class="text-dense pointer-events-none"
+            ></ng-icon>
+          }
+        </button>
+      }
     </div>
+    @if (expanded() && ranges.length > 1) {
+      <ul
+        class="flex max-h-36 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto border-t border-border/70 bg-muted/25 px-2.5 py-3 text-xs text-muted-foreground tabular-nums @2xl:px-4.5"
+        [attr.aria-label]="'Intervals for ' + item().name"
+      >
+        @for (range of ranges; track $index) {
+          <li>{{ range }}</li>
+        }
+      </ul>
+    }
   `,
 })
 export class ContextListItemComponent {
@@ -105,6 +155,12 @@ export class ContextListItemComponent {
   readonly startPending = input(false);
   readonly startDisabled = input(false);
   readonly start = output<ContextListItem>();
+
+  readonly expanded = signal(false);
+
+  toggleRanges(): void {
+    this.expanded.update((value) => !value);
+  }
 
   requestStart(event: MouseEvent): void {
     event.preventDefault();

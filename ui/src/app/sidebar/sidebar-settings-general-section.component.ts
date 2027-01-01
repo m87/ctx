@@ -1,3 +1,4 @@
+import { BrnRadioGroupImports } from '@spartan-ng/brain/radio-group';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { SettingsMutations } from '../../api/settings/settings.mutations';
@@ -20,46 +21,47 @@ const firstDayKey = 'client.general.firstDay';
 
 @Component({
   selector: 'ctx-sidebar-settings-general-section',
+  imports: [BrnRadioGroupImports],
   template: `
-    <div class="space-y-7">
-      <div class="space-y-2">
-        <div class="text-foreground font-medium text-lead">Theme mode</div>
-        <div class="text-dense sm:text-sm">Choose your preferred app theme.</div>
-        <div class="grid grid-cols-2 gap-2 sm:gap-3 pt-1">
-          <button
-            type="button"
-            class="h-12 rounded-md border text-sm font-medium hover:bg-muted/50"
-            [class.bg-muted]="colorMode() === 'light'"
-            [class.text-foreground]="colorMode() === 'light'"
-            [disabled]="saveSettingsMutation.isPending()"
-            (click)="setColorMode('light')"
+    <div class="divide-y divide-border/70">
+      <div
+        class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+      >
+        <div class="min-w-0">
+          <div class="font-medium text-sm text-card-foreground">Theme mode</div>
+          <p class="mt-1 text-xs text-muted-foreground">Choose the appearance of the app.</p>
+        </div>
+        <div
+          brnRadioGroup
+          class="ui-tablist shrink-0 self-start sm:self-center"
+          aria-label="Theme mode"
+          [value]="colorMode()"
+          [disabled]="saveSettingsMutation.isPending()"
+        >
+          <label
+            class="ui-tab cursor-pointer has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-50"
           >
-            Light
-          </button>
-          <button
-            type="button"
-            class="h-12 rounded-md border text-sm font-medium hover:bg-muted/50"
-            [class.bg-muted]="colorMode() === 'dark'"
-            [class.text-foreground]="colorMode() === 'dark'"
-            [disabled]="saveSettingsMutation.isPending()"
-            (click)="setColorMode('dark')"
+            <brn-radio value="light" (change)="setColorMode('light')">Light</brn-radio>
+          </label>
+          <label
+            class="ui-tab cursor-pointer has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-50"
           >
-            Dark
-          </button>
+            <brn-radio value="dark" (change)="setColorMode('dark')">Dark</brn-radio>
+          </label>
         </div>
       </div>
-
-      <div class="space-y-2">
-        <label for="general-time-zone" class="text-foreground font-medium text-lead">
-          Time zone
-        </label>
-        <div class="text-dense sm:text-sm">
-          Display every recorded event in this time zone. Browser currently resolves to
-          {{ browserZone }}.
+      <div
+        class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+      >
+        <div class="min-w-0">
+          <label for="general-time-zone" class="font-medium text-sm text-card-foreground"
+            >Time zone</label
+          >
+          <p class="mt-1 text-xs text-muted-foreground">Used for all recorded times.</p>
         </div>
         <select
           id="general-time-zone"
-          class="w-full h-10 rounded-md border border-border bg-background px-3 text-sm mt-1"
+          class="ui-select-trigger h-9 min-w-0 bg-background text-foreground text-dense sm:w-60"
           [disabled]="saveSettingsMutation.isPending()"
           (change)="setTimeZone(getSelectValue($event))"
         >
@@ -74,60 +76,62 @@ const firstDayKey = 'client.general.firstDay';
           }
         </select>
       </div>
-
-      <div class="space-y-2">
-        <div class="text-foreground font-medium text-lead">First day of week</div>
-        <div class="text-dense sm:text-sm">Choose which day starts the week.</div>
-        <div class="grid grid-cols-2 gap-2 sm:gap-3 pt-1">
-          <button
-            type="button"
-            class="h-12 rounded-md border text-sm font-medium hover:bg-muted/50"
-            [class.bg-muted]="weekStart() === 'monday'"
-            [class.text-foreground]="weekStart() === 'monday'"
-            [disabled]="saveSettingsMutation.isPending()"
-            (click)="setWeekStart('monday')"
+      <div
+        class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+      >
+        <div class="min-w-0">
+          <div class="font-medium text-sm text-card-foreground">First day of week</div>
+          <p class="mt-1 text-xs text-muted-foreground">Start the calendar on this day.</p>
+        </div>
+        <div
+          brnRadioGroup
+          class="ui-tablist shrink-0 self-start sm:self-center"
+          aria-label="First day of week"
+          [value]="weekStart()"
+          [disabled]="saveSettingsMutation.isPending()"
+        >
+          <label
+            class="ui-tab cursor-pointer has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-50"
           >
-            Monday
-          </button>
-          <button
-            type="button"
-            class="h-12 rounded-md border text-sm font-medium hover:bg-muted/50"
-            [class.bg-muted]="weekStart() === 'sunday'"
-            [class.text-foreground]="weekStart() === 'sunday'"
-            [disabled]="saveSettingsMutation.isPending()"
-            (click)="setWeekStart('sunday')"
+            <brn-radio value="monday" (change)="setWeekStart('monday')">Monday</brn-radio>
+          </label>
+          <label
+            class="ui-tab cursor-pointer has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-50"
           >
-            Sunday
-          </button>
+            <brn-radio value="sunday" (change)="setWeekStart('sunday')">Sunday</brn-radio>
+          </label>
         </div>
       </div>
-
-      <div class="space-y-2">
-        <div class="text-foreground font-medium text-lead">Timeline range</div>
-        <div class="text-dense sm:text-sm">
-          Show the entire day or fit the timeline to the day's recorded intervals.
+      <div
+        class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+      >
+        <div class="min-w-0">
+          <div class="font-medium text-sm text-card-foreground">Timeline range</div>
+          <p class="mt-1 text-xs text-muted-foreground">
+            Show a full day or only the hours with recorded intervals.
+          </p>
         </div>
-        <div class="ui-tablist mt-1" role="radiogroup" aria-label="Timeline range">
-          <button
-            type="button"
-            class="ui-tab disabled:pointer-events-none disabled:opacity-50"
-            role="radio"
-            [attr.aria-checked]="timelineRangeMode() === 'full-day'"
-            [disabled]="saveSettingsMutation.isPending()"
-            (click)="setTimelineRangeMode('full-day')"
+        <div
+          brnRadioGroup
+          class="ui-tablist shrink-0 self-start sm:self-center"
+          aria-label="Timeline range"
+          [value]="timelineRangeMode()"
+          [disabled]="saveSettingsMutation.isPending()"
+        >
+          <label
+            class="ui-tab cursor-pointer has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-50"
           >
-            Full day
-          </button>
-          <button
-            type="button"
-            class="ui-tab disabled:pointer-events-none disabled:opacity-50"
-            role="radio"
-            [attr.aria-checked]="timelineRangeMode() === 'intervals'"
-            [disabled]="saveSettingsMutation.isPending()"
-            (click)="setTimelineRangeMode('intervals')"
+            <brn-radio value="full-day" (change)="setTimelineRangeMode('full-day')"
+              >Full day</brn-radio
+            >
+          </label>
+          <label
+            class="ui-tab cursor-pointer has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-50"
           >
-            Fit to intervals
-          </button>
+            <brn-radio value="intervals" (change)="setTimelineRangeMode('intervals')"
+              >Fit to intervals</brn-radio
+            >
+          </label>
         </div>
       </div>
     </div>

@@ -1,6 +1,13 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmBadge } from '@spartan-ng/helm/badge';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmTextarea } from '@spartan-ng/helm/textarea';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { DetailEditDialogComponent, EditRequest } from './detail-edit-dialog.component';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucidePencil, lucideX } from '@ng-icons/lucide';
+import { lucidePencil } from '@ng-icons/lucide';
 import type { Tag } from '../../api/context/context.service';
 import { LinkifiedTextComponent } from './linkified-text.component';
 import type { LinkRuleValues } from './link-rules.service';
@@ -29,147 +36,152 @@ export function resolveTags(value: string, tags: readonly Tag[]): Tag[] {
 
 @Component({
   selector: 'ctx-name',
-  imports: [NgIcon, LinkifiedTextComponent],
-  providers: [provideIcons({ lucideCheck, lucidePencil, lucideX })],
+  imports: [
+    DetailEditDialogComponent,
+    HlmFieldImports,
+    HlmButtonImports,
+    HlmBadge,
+    HlmInputImports,
+    HlmTextarea,
+    HlmLabel,
+    NgIcon,
+    LinkifiedTextComponent,
+  ],
+  providers: [provideIcons({ lucidePencil })],
   template: `
     <div class="w-full min-w-0">
-      <div class="text-meta font-semibold text-muted-foreground flex items-center gap-2 uppercase">
+      <div class="ui-page-kicker flex items-center gap-2">
         @if (accentColor()) {
           <span class="w-2 h-2 rounded-full" [style.background-color]="accentColor()"></span>
         }
         <span>{{ label() }}</span>
       </div>
 
-      @if (isEditing()) {
-        <div class="mt-2 rounded-lg border bg-card p-3 md:p-4">
-          <div class="grid gap-3">
-            <label class="flex flex-col gap-1">
-              <span class="text-meta uppercase tracking-label text-muted-foreground font-semibold"
-                >Name</span
-              >
-              <input
-                class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                [value]="editName()"
-                (input)="editName.set(getInputValue($event))"
-                (keydown.escape)="cancelEdit()"
-                [placeholder]="namePlaceholder()"
-              />
-            </label>
-
-            @if (showDescription()) {
-              <label class="flex flex-col gap-1">
-                <span class="text-meta uppercase tracking-label text-muted-foreground font-semibold"
-                  >Description</span
-                >
-                <textarea
-                  class="w-full min-h-24 rounded-md border border-border bg-background px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  [value]="editDescription()"
-                  (input)="editDescription.set(getInputValue($event))"
-                  (keydown.escape)="cancelEdit()"
-                  [placeholder]="descriptionPlaceholder()"
-                ></textarea>
-              </label>
-            }
-
-            @if (showTags()) {
-              <label class="flex flex-col gap-1">
-                <span class="text-meta uppercase tracking-label text-muted-foreground font-semibold"
-                  >Tags</span
-                >
-                <input
-                  class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  [value]="editTagsInput()"
-                  (input)="editTagsInput.set(getInputValue($event))"
-                  (keydown.escape)="cancelEdit()"
-                  [placeholder]="tagsPlaceholder()"
-                />
-              </label>
-
-              <div class="flex flex-wrap items-center gap-1.5 min-h-5">
-                @if (editTagsPreview().length > 0) {
-                  @for (tag of editTagsPreview(); track tag) {
-                    <span
-                      class="text-caption md:text-meta font-medium text-primary bg-primary/10 px-2 py-1 rounded-md"
-                    >
-                      #{{ tag }}
-                    </span>
-                  }
-                } @else {
-                  <span class="text-xs text-muted-foreground">No tags yet</span>
-                }
-              </div>
-            }
-          </div>
-
-          <div class="mt-3 flex justify-end gap-2">
-            <button
-              type="button"
-              class="h-8 px-3 rounded-md border text-xs hover:bg-muted/60 flex items-center gap-1.5"
-              (click)="cancelEdit()"
-            >
-              <ng-icon name="lucideX"></ng-icon>
-              <span>Cancel</span>
-            </button>
-            <button
-              type="button"
-              class="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 disabled:opacity-60 flex items-center gap-1.5"
-              [disabled]="savePending() || editName().trim().length === 0"
-              (click)="saveEdit()"
-            >
-              <ng-icon name="lucideCheck"></ng-icon>
-              <span>Save</span>
-            </button>
-          </div>
-        </div>
-      } @else {
-        <div class="mt-1 flex items-start gap-3">
-          <div class="min-w-0 flex-1">
-            @if (compact()) {
-              <div class="text-sm font-medium truncate">
-                <ctx-linkified-text [text]="name()" [values]="linkValues()" />
-              </div>
+      <div class="mt-1 flex items-start gap-3">
+        <div class="min-w-0 flex-1">
+          @if (compact()) {
+            <div class="text-sm font-medium truncate">
+              <ctx-linkified-text [text]="name()" [values]="linkValues()" />
+            </div>
+          } @else {
+            <h1 class="ui-page-title text-xl sm:text-2xl">
+              <ctx-linkified-text [text]="name()" [values]="linkValues()" />
+            </h1>
+          }
+          @if (showDescription()) {
+            @if (description()) {
+              <p class="mt-1 whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground/90">
+                <ctx-linkified-text [text]="description() ?? ''" [values]="linkValues()" />
+              </p>
             } @else {
-              <h1 class="text-2xl font-semibold tracking-tight truncate">
-                <ctx-linkified-text [text]="name()" [values]="linkValues()" />
-              </h1>
+              <p class="mt-1 text-sm text-muted-foreground">{{ emptyDescription() }}</p>
             }
-            @if (showDescription()) {
-              @if (description()) {
-                <p class="mt-1 whitespace-pre-wrap text-sm text-muted-foreground/90">
-                  <ctx-linkified-text [text]="description() ?? ''" [values]="linkValues()" />
-                </p>
-              } @else {
-                <p class="mt-1 text-sm text-muted-foreground">{{ emptyDescription() }}</p>
+          }
+
+          @if (showTags() && tags().length > 0) {
+            <div class="flex flex-wrap items-center gap-1.5 md:gap-2 mt-2">
+              @for (tag of tags(); track tag.id || tag.name) {
+                <span
+                  hlmBadge
+                  variant="outline"
+                  class="max-w-full rounded-md bg-primary/10 px-2 py-0.5 text-meta font-medium text-primary"
+                >
+                  <span class="truncate">#{{ tag.name }}</span>
+                </span>
               }
-            }
-
-            @if (showTags() && tags().length > 0) {
-              <div class="flex flex-wrap items-center gap-1.5 md:gap-2 mt-2">
-                @for (tag of tags(); track tag.id || tag.name) {
-                  <span
-                    class="text-caption md:text-meta font-medium text-info bg-info/10 px-2 py-1 rounded-md"
-                  >
-                    #{{ tag.name }}
-                  </span>
-                }
-              </div>
-            }
-          </div>
-
-          @if (!readonly()) {
-            <button
-              type="button"
-              class="size-9 rounded-md border text-muted-foreground hover:text-foreground hover:bg-muted/60 flex items-center justify-center shrink-0"
-              aria-label="Edit"
-              title="Edit"
-              (click)="startEdit()"
-            >
-              <ng-icon name="lucidePencil"></ng-icon>
-            </button>
+            </div>
           }
         </div>
-      }
+
+        @if (!readonly()) {
+          <button
+            type="button"
+            hlmBtn
+            variant="outline"
+            size="icon"
+            [attr.aria-label]="editTitle()"
+            [title]="editTitle()"
+            [disabled]="savePending()"
+            aria-haspopup="dialog"
+            (click)="startEdit(); dialog.open()"
+          >
+            <ng-icon name="lucidePencil"></ng-icon>
+          </button>
+        }
+      </div>
     </div>
+    <ctx-detail-edit-dialog
+      #dialog
+      [title]="editTitle()"
+      [subject]="name()"
+      [compact]="!showDescription() && !showTags()"
+      [value]="draft()"
+      [valid]="!readonly() && !!draft().name"
+      (save)="save.emit($event)"
+    >
+      <ng-template>
+        <hlm-field class="min-w-0 gap-2">
+          <label hlmLabel for="detail-edit-name">Name</label>
+          <input
+            hlmInput
+            id="detail-edit-name"
+            class="bg-background text-foreground"
+            [value]="editName()"
+            (input)="editName.set(getInputValue($event))"
+            [placeholder]="namePlaceholder()"
+            [disabled]="dialog.pending()"
+            autocomplete="off"
+            required
+          />
+        </hlm-field>
+        @if (showDescription()) {
+          <hlm-field class="min-w-0 gap-2">
+            <label hlmLabel for="detail-edit-description">Description</label>
+            <textarea
+              hlmTextarea
+              id="detail-edit-description"
+              class="min-h-24 resize-y bg-background text-foreground"
+              [value]="editDescription()"
+              (input)="editDescription.set(getInputValue($event))"
+              [placeholder]="descriptionPlaceholder()"
+              [disabled]="dialog.pending()"
+            ></textarea>
+          </hlm-field>
+        }
+        @if (showTags()) {
+          <hlm-field class="min-w-0 gap-2">
+            <label hlmLabel for="detail-edit-tags">Tags</label>
+            <input
+              hlmInput
+              id="detail-edit-tags"
+              aria-describedby="detail-tags-hint"
+              class="bg-background text-foreground"
+              [value]="editTagsInput()"
+              (input)="editTagsInput.set(getInputValue($event))"
+              [placeholder]="tagsPlaceholder()"
+              [disabled]="dialog.pending()"
+              autocomplete="off"
+            />
+            <p hlmFieldDescription id="detail-tags-hint" class="text-xs">
+              Separate tags with commas.
+            </p>
+          </hlm-field>
+          @if (draft().tags?.length) {
+            <div class="flex min-w-0 flex-wrap gap-1.5">
+              @for (tag of draft().tags; track tag.name) {
+                <span
+                  hlmBadge
+                  variant="outline"
+                  class="max-w-full rounded-md bg-primary/10 px-2 py-0.5 text-meta font-medium text-primary"
+                >
+                  <span class="truncate">#{{ tag.name }}</span>
+                </span>
+              }
+            </div>
+          }
+        }
+      </ng-template>
+    </ctx-detail-edit-dialog>
   `,
 })
 export class NameComponent {
@@ -187,31 +199,19 @@ export class NameComponent {
   readonly emptyDescription = input('No description');
   readonly namePlaceholder = input('Name');
   readonly descriptionPlaceholder = input('Description');
-  readonly tagsPlaceholder = input('Comma separated');
-  readonly save = output<NameSaveValue>();
+  readonly tagsPlaceholder = input('design, review');
+  readonly save = output<EditRequest<NameSaveValue>>();
 
-  readonly isEditing = signal(false);
+  readonly editTitle = computed(() => 'Edit ' + this.label().toLowerCase());
   readonly editName = signal('');
   readonly editDescription = signal('');
   readonly editTagsInput = signal('');
 
-  readonly editTagsPreview = computed(() => parseTagNames(this.editTagsInput()));
-
-  constructor() {
-    effect(() => {
-      if (this.isEditing()) {
-        return;
-      }
-
-      this.editName.set(this.name());
-      this.editDescription.set(this.description() ?? '');
-      this.editTagsInput.set(
-        this.tags()
-          .map((tag) => tag.name)
-          .join(', '),
-      );
-    });
-  }
+  readonly draft = computed<NameSaveValue>(() => ({
+    name: this.editName().trim(),
+    description: this.editDescription().trim(),
+    tags: this.showTags() ? resolveTags(this.editTagsInput(), this.tags()) : undefined,
+  }));
 
   startEdit(): void {
     if (this.readonly()) {
@@ -225,29 +225,6 @@ export class NameComponent {
         .map((tag) => tag.name)
         .join(', '),
     );
-    this.isEditing.set(true);
-  }
-
-  cancelEdit(): void {
-    this.isEditing.set(false);
-  }
-
-  saveEdit(): void {
-    if (this.readonly()) {
-      return;
-    }
-
-    const name = this.editName().trim();
-    if (!name) {
-      return;
-    }
-
-    this.save.emit({
-      name,
-      description: this.editDescription().trim(),
-      tags: this.showTags() ? resolveTags(this.editTagsInput(), this.tags()) : undefined,
-    });
-    this.isEditing.set(false);
   }
 
   getInputValue(event: Event): string {

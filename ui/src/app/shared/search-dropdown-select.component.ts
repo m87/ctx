@@ -1,4 +1,7 @@
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
 import {
+  afterRenderEffect,
   Component,
   ElementRef,
   HostListener,
@@ -11,22 +14,31 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucideChevronDown, lucidePlus, lucideX } from '@ng-icons/lucide';
+import {
+  lucideLayers,
+  lucideCheck,
+  lucideChevronDown,
+  lucidePlus,
+  lucideX,
+} from '@ng-icons/lucide';
 import { SearchSelectComponent, SearchSelectOption } from './search-select.component';
 
 export type SearchDropdownSelectVariant = 'default' | 'verbose';
 
 @Component({
   selector: 'ctx-search-dropdown-select',
-  imports: [NgIcon, SearchSelectComponent],
-  providers: [provideIcons({ lucideCheck, lucideChevronDown, lucidePlus, lucideX })],
+  imports: [HlmButton, HlmInputImports, NgIcon, SearchSelectComponent],
+  providers: [provideIcons({ lucideLayers, lucideCheck, lucideChevronDown, lucidePlus, lucideX })],
   host: {
     class: 'block min-w-0',
+    '(keydown.escape)': 'dismiss($event)',
+    '(focusout)': 'onFocusOut($event)',
   },
   template: `
     <div class="relative">
       <button
         type="button"
+        #trigger
         [class]="triggerClasses()"
         aria-haspopup="listbox"
         [attr.aria-expanded]="open()"
@@ -35,24 +47,26 @@ export type SearchDropdownSelectVariant = 'default' | 'verbose';
         (click)="toggle()"
       >
         @if (variant() === 'verbose') {
-          <span class="flex min-w-0 flex-col gap-0.5">
+          <span
+            class="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
+            ><ng-icon name="lucideLayers"
+          /></span>
+          <span class="flex min-w-0 flex-1 flex-col-reverse gap-0.5">
             @if (selectedOption(); as selected) {
-              <span class="truncate text-dense font-semibold leading-tight text-sidebar-foreground">
+              <span class="truncate text-dense font-semibold leading-tight">
                 {{ selected.label }}
               </span>
-              <span class="truncate text-caption leading-tight text-muted-foreground">
-                {{ selected.description || 'Current workspace' }}
+              <span class="truncate text-meta leading-tight text-muted-foreground">
+                {{ selected.description || 'Workspace' }}
               </span>
             } @else {
               <span class="truncate text-dense leading-tight text-muted-foreground">
                 {{ placeholder() }}
               </span>
-              <span class="text-caption leading-tight text-muted-foreground/70"> Workspace </span>
+              <span class="text-meta leading-tight text-muted-foreground/70"> Workspace </span>
             }
           </span>
-          <span
-            class="flex size-7 shrink-0 items-center justify-center rounded-lg border border-sidebar-border/80 bg-background/50 text-muted-foreground transition-colors group-hover:bg-background/80 group-hover:text-sidebar-foreground"
-          >
+          <span class="shrink-0 text-muted-foreground">
             <ng-icon
               name="lucideChevronDown"
               class="text-xs transition-transform"
@@ -84,11 +98,10 @@ export type SearchDropdownSelectVariant = 'default' | 'verbose';
 
       @if (open()) {
         <div
-          class="absolute top-[calc(100%+0.375rem)] z-50 origin-top overflow-hidden rounded-xl border border-border/70 bg-popover/95 text-popover-foreground shadow-md backdrop-blur-sm animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-150"
+          class="ui-panel absolute top-full mt-1.5 min-w-full max-w-[calc(100vw-1.5rem)]"
           [class.left-0]="align() === 'start'"
           [class.right-0]="align() === 'end'"
           [style.width]="panelWidth()"
-          [style.min-width]="'100%'"
         >
           <ctx-search-select
             [inputId]="inputId()"
@@ -103,23 +116,25 @@ export type SearchDropdownSelectVariant = 'default' | 'verbose';
           ></ctx-search-select>
 
           @if (actionExpanded()) {
-            <div class="border-t border-border/70 bg-muted/20 p-1.5">
+            <div class="ui-panel-footer">
               <div class="flex min-w-0 items-center gap-1">
                 <input
                   type="text"
-                  class="h-8 min-w-0 flex-1 rounded-md border border-border/70 bg-background/70 px-2 text-dense outline-none focus:border-ring/70 focus:ring-2 focus:ring-ring/30"
+                  class="h-8 min-w-0 flex-1 px-2 text-dense"
                   [placeholder]="actionInputPlaceholder()"
                   [attr.aria-label]="actionInputAriaLabel()"
                   [value]="actionValue()"
                   [disabled]="actionPending()"
                   (input)="updateActionValue($event)"
                   (keydown.enter)="actionConfirm.emit()"
-                  (keydown.escape)="actionCancel.emit()"
+                  hlmInput
                   #actionInput
                 />
                 <button
                   type="button"
-                  class="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-muted"
+                  hlmBtn
+                  variant="ghost"
+                  size="icon-sm"
                   [attr.aria-label]="actionConfirmAriaLabel()"
                   [disabled]="actionPending()"
                   (click)="actionConfirm.emit()"
@@ -128,7 +143,9 @@ export type SearchDropdownSelectVariant = 'default' | 'verbose';
                 </button>
                 <button
                   type="button"
-                  class="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-muted"
+                  hlmBtn
+                  variant="ghost"
+                  size="icon-sm"
                   [attr.aria-label]="actionCancelAriaLabel()"
                   [disabled]="actionPending()"
                   (click)="actionCancel.emit()"
@@ -138,14 +155,19 @@ export type SearchDropdownSelectVariant = 'default' | 'verbose';
               </div>
             </div>
           } @else if (actionLabel()) {
-            <button
-              type="button"
-              class="flex h-9 w-full items-center justify-center gap-1.5 border-t border-border/70 bg-muted/20 px-3 text-meta font-medium uppercase tracking-label text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-              (click)="triggerAction()"
-            >
-              <ng-icon name="lucidePlus" class="text-xs"></ng-icon>
-              {{ actionLabel() }}
-            </button>
+            <div class="ui-panel-footer">
+              <button
+                type="button"
+                hlmBtn
+                variant="ghost"
+                size="sm"
+                class="w-full justify-start text-dense"
+                (click)="triggerAction()"
+              >
+                <ng-icon name="lucidePlus" class="text-xs"></ng-icon>
+                {{ actionLabel() }}
+              </button>
+            </div>
           }
         </div>
       }
@@ -153,7 +175,7 @@ export type SearchDropdownSelectVariant = 'default' | 'verbose';
   `,
 })
 export class SearchDropdownSelectComponent {
-  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly inputId = input.required<string>();
   readonly options = input.required<readonly SearchSelectOption[]>();
@@ -189,9 +211,37 @@ export class SearchDropdownSelectComponent {
   );
   readonly triggerClasses = computed(() =>
     this.variant() === 'verbose'
-      ? 'group flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-sidebar-border/80 bg-sidebar-accent/35 px-2.5 py-1.5 text-left outline-none shadow-xs transition-[background-color,border-color,box-shadow] hover:border-sidebar-ring/40 hover:bg-sidebar-accent/65 focus-visible:border-sidebar-ring/70 focus-visible:ring-2 focus-visible:ring-sidebar-ring/25 disabled:pointer-events-none disabled:opacity-60'
-      : 'flex h-8 w-full items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 px-2.5 text-left text-xs outline-none transition-[background-color,border-color,box-shadow] hover:border-border hover:bg-muted/50 focus-visible:border-ring/70 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-60',
+      ? 'ui-select-trigger-lg min-h-12 gap-2.5 bg-card text-card-foreground'
+      : 'ui-select-trigger h-8',
   );
+  private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly focusSearch = afterRenderEffect(() => {
+    if (this.open() && !this.actionExpanded()) {
+      this.host.nativeElement
+        .querySelector<HTMLElement>('input[type=search], [role=option]')
+        ?.focus();
+    }
+  });
+
+  dismiss(event: Event): void {
+    if (!this.open()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.actionExpanded()) {
+      this.actionCancel.emit();
+      return;
+    }
+    this.setOpen(false);
+    this.trigger().nativeElement.focus();
+  }
+
+  onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget;
+    if (this.open() && next instanceof Node && !this.host.nativeElement.contains(next)) {
+      this.setOpen(false);
+    }
+  }
+
   private readonly actionInput = viewChild<ElementRef<HTMLInputElement>>('actionInput');
   private readonly focusActionInputEffect = effect(() => {
     if (this.actionExpanded()) {
@@ -208,6 +258,7 @@ export class SearchDropdownSelectComponent {
   select(value: string): void {
     this.selectionChange.emit(value);
     this.setOpen(false);
+    this.trigger().nativeElement.focus();
   }
 
   triggerAction(): void {

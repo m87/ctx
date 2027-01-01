@@ -1,3 +1,5 @@
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideFolder, lucideChevronRight } from '@ng-icons/lucide';
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -17,43 +19,62 @@ export interface ProjectTimeListItem {
 
 @Component({
   selector: 'ctx-project-time-list',
-  imports: [LinkifiedTextComponent, RouterLink],
+  providers: [provideIcons({ lucideFolder, lucideChevronRight })],
+  imports: [NgIcon, LinkifiedTextComponent, RouterLink],
   template: `
     @if (items().length > 0) {
-      <div class="flex flex-col gap-2">
+      <div class="tracking-list">
+        <div class="tracking-columns tracking-head" aria-hidden="true">
+          <span>Project</span><span class="text-center">Contexts</span><span>Share</span
+          ><span class="text-right">Duration</span>
+        </div>
         @for (item of items(); track item.id) {
-          <div
-            class="block rounded-lg border bg-card p-3 transition-colors hover:bg-muted/30"
-            [class.cursor-pointer]="item.project"
-            [routerLink]="item.project ? ['/project', item.project.id] : null"
-            [attr.role]="item.project ? 'link' : null"
-            [attr.tabindex]="item.project ? 0 : null"
-            (click)="selectProject(item)"
-          >
-            <div class="flex items-center gap-2 mb-2">
-              <span class="size-2 rounded-sm shrink-0" [style.background-color]="item.color"></span>
-              <span class="text-sm font-medium flex-1 truncate">
-                <ctx-linkified-text [text]="item.name" />
-              </span>
-              <span class="text-xs text-muted-foreground tabular-nums">{{ item.duration }}</span>
+          <div class="tracking-columns tracking-row">
+            @if (item.project; as project) {
+              <a
+                class="tracking-link"
+                [routerLink]="['/project', project.id]"
+                [attr.aria-label]="item.name"
+                (click)="selectProject(item)"
+              ></a>
+            }
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="tracking-symbol"><ng-icon name="lucideFolder" /></span>
+              <div class="min-w-0">
+                <div class="truncate font-medium"><ctx-linkified-text [text]="item.name" /></div>
+                <span class="text-xs text-muted-foreground @2xl:hidden"
+                  >{{ item.contextCount }} {{ item.contextCount === 1 ? 'context' : 'contexts' }} ·
+                  {{ boundedPercentage(item.percentage).toFixed(1) }}%</span
+                >
+              </div>
             </div>
-            <div class="h-1.5 rounded bg-muted/40 overflow-hidden">
-              <div
-                class="h-full rounded"
-                [style.width.%]="boundedPercentage(item.percentage)"
-                [style.background-color]="item.color"
-              ></div>
+            <span class="hidden text-center text-muted-foreground @2xl:block"
+              ><span class="sr-only">Contexts </span>{{ item.contextCount }}</span
+            >
+            <div class="hidden items-center gap-3 text-xs text-muted-foreground @2xl:flex">
+              <div class="h-1.5 flex-1 rounded-full bg-muted">
+                <div
+                  class="h-full rounded-full"
+                  [style.width.%]="boundedPercentage(item.percentage)"
+                  [style.background-color]="item.color"
+                ></div>
+              </div>
+              <span class="w-12 text-right"
+                >{{ boundedPercentage(item.percentage).toFixed(1) }}%</span
+              >
             </div>
-            <div class="mt-2 text-caption text-muted-foreground">
-              {{ item.contextCount }}
-              {{ item.contextCount === 1 ? 'context' : 'contexts' }} ·
-              {{ boundedPercentage(item.percentage).toFixed(1) }}%
-            </div>
+            <span class="text-right font-semibold">{{ item.duration }}</span>
+            @if (item.project) {
+              <ng-icon
+                name="lucideChevronRight"
+                class="justify-self-center text-muted-foreground"
+              />
+            }
           </div>
         }
       </div>
     } @else if (emptyMessage()) {
-      <p class="text-xs text-muted-foreground">{{ emptyMessage() }}</p>
+      <p class="ui-empty-state">{{ emptyMessage() }}</p>
     }
   `,
 })

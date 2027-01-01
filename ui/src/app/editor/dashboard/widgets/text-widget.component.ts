@@ -1,12 +1,17 @@
+import { WidgetHeaderComponent } from './widget-header.component';
 import { Component, input } from '@angular/core';
 import { TextWidgetProperties, TEXT_WIDGET_FONT_SIZE } from '../dashboard-definition';
 
 @Component({
   selector: 'ctx-text-widget',
-  host: { class: 'block h-full min-h-0 min-w-0' },
+  imports: [WidgetHeaderComponent],
+  host: { class: 'flex h-full min-h-0 min-w-0 flex-col' },
   template: `
+    @if (editing()) {
+      <ctx-widget-header class="dashboard-text-heading" type="text" heading="Text" />
+    }
     <div
-      class="flex h-full min-h-0 min-w-0 overflow-hidden"
+      class="flex min-h-0 min-w-0 flex-1 overflow-hidden"
       [class.items-start]="!properties().verticalAlign || properties().verticalAlign === 'top'"
       [class.items-center]="properties().verticalAlign === 'center'"
       [class.items-end]="properties().verticalAlign === 'bottom'"

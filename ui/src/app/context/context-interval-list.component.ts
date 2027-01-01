@@ -1,14 +1,22 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
-import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideArrowRightLeft,
-  lucideClock3,
-  lucidePlus,
-  lucideScissors,
-  lucideX,
-} from '@ng-icons/lucide';
+  afterRenderEffect,
+  Component,
+  computed,
+  Directive,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowRightLeft, lucideClock3, lucidePlus, lucideScissors } from '@ng-icons/lucide';
+import { BrnDialogImports } from '@spartan-ng/brain/dialog';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmBadge } from '@spartan-ng/helm/badge';
 import { BrnAlertDialogImports } from '@spartan-ng/brain/alert-dialog';
 import { HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
+import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { ContextQueries } from '../../api/context/context.queries';
@@ -31,17 +39,37 @@ interface SplitProperties {
   step: number;
 }
 
+@Directive({ selector: 'hlm-slider[ctxSplitTime]' })
+export class SplitTimeLabel {
+  readonly ctxSplitTime = input.required<string>();
+
+  constructor() {
+    const element = inject<ElementRef<HTMLElement>>(ElementRef);
+    afterRenderEffect(() => {
+      const thumb = element.nativeElement.querySelector('[role="slider"]');
+      thumb?.setAttribute('aria-label', 'Split time');
+      thumb?.setAttribute('aria-valuetext', this.ctxSplitTime());
+    });
+  }
+}
+
 @Component({
   selector: 'ctx-context-interval-list',
   imports: [
     BrnAlertDialogImports,
     HlmAlertDialogImports,
+    BrnDialogImports,
+    HlmDialogImports,
+    HlmBadge,
+    HlmInput,
+    HlmLabel,
     ContextIntervalItemComponent,
     NgIcon,
     HlmButtonImports,
     QueryErrorStateComponent,
     HlmSkeletonImports,
     HlmSliderImports,
+    SplitTimeLabel,
     SearchSelectComponent,
   ],
   providers: [
@@ -50,14 +78,11 @@ interface SplitProperties {
       lucideClock3,
       lucidePlus,
       lucideScissors,
-      lucideX,
     }),
   ],
   template: `
-    <div class="w-full flex flex-col gap-4 md:flex-1 md:min-h-0">
-      <div
-        class="w-full flex flex-wrap items-center justify-between gap-2 text-meta uppercase tracking-label text-muted-foreground font-semibold"
-      >
+    <div class="flex w-full flex-col gap-3">
+      <div class="ui-section-label">
         <span>Intervals</span>
       </div>
 
@@ -72,25 +97,31 @@ interface SplitProperties {
         ></ctx-query-error-state>
       } @else {
         @if (!readonly()) {
-          <div class="w-full rounded-lg border bg-card p-3 flex flex-col gap-2">
-            <div class="text-meta uppercase tracking-label text-muted-foreground font-semibold">
-              Add interval
-            </div>
-            <div class="w-full flex flex-col md:flex-row items-stretch md:items-end gap-2">
-              <label class="flex-1 text-xs text-muted-foreground">
+          <div class="ui-surface flex w-full flex-col gap-3 bg-card p-3 text-card-foreground">
+            <div class="ui-section-label">Add interval</div>
+            <div class="flex w-full flex-col gap-3 @2xl:flex-row @2xl:items-end">
+              <label
+                hlmLabel
+                class="ui-field min-w-0 flex-1 items-stretch text-xs text-muted-foreground"
+              >
                 Start
                 <input
+                  hlmInput
                   type="datetime-local"
-                  class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm mt-1"
+                  class="bg-background text-foreground"
                   [value]="newIntervalStartInput()"
                   (input)="newIntervalStartInput.set(getInputValue($event))"
                 />
               </label>
-              <label class="flex-1 text-xs text-muted-foreground">
+              <label
+                hlmLabel
+                class="ui-field min-w-0 flex-1 items-stretch text-xs text-muted-foreground"
+              >
                 End
                 <input
+                  hlmInput
                   type="datetime-local"
-                  class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm mt-1"
+                  class="bg-background text-foreground"
                   [value]="newIntervalEndInput()"
                   (input)="newIntervalEndInput.set(getInputValue($event))"
                 />
@@ -107,275 +138,222 @@ interface SplitProperties {
               </button>
             </div>
             @if (intervalFormError()) {
-              <div class="text-xs text-destructive">{{ intervalFormError() }}</div>
+              <div class="ui-notice ui-notice-destructive" role="alert">
+                {{ intervalFormError() }}
+              </div>
             }
           </div>
         }
 
-        <div class="w-full flex flex-col gap-2 md:flex-1 md:min-h-0 md:overflow-auto pr-1 pb-2">
+        <div class="flex w-full flex-col gap-2 pb-2">
           @if (contextIntervalsQuery.isLoading()) {
             <div class="flex flex-col gap-2" role="status">
               <span class="sr-only">Loading intervals</span>
               @for (item of intervalSkeletonItems; track item) {
-                <div class="rounded-lg border bg-card p-3 flex items-center gap-3">
+                <div class="ui-loading-item flex min-w-0 items-center gap-3 px-3">
                   <hlm-skeleton class="h-3.5 w-28"></hlm-skeleton>
                   <hlm-skeleton class="h-3.5 w-36"></hlm-skeleton>
                   <hlm-skeleton class="h-7 w-16 ml-auto"></hlm-skeleton>
                 </div>
               }
             </div>
+          } @else if (intervals().length) {
+            <div class="tracking-list">
+              <div class="interval-columns tracking-head" aria-hidden="true">
+                <span>Interval</span>
+                <span class="text-right">Duration</span>
+                @if (!readonly()) {
+                  <span class="interval-actions text-right">Actions</span>
+                }
+              </div>
+              @for (interval of intervals(); track interval.id) {
+                <ctx-context-interval-item
+                  [interval]="interval"
+                  [isEditing]="editingIntervalId() === interval.id"
+                  [editStartInput]="editIntervalStartInput()"
+                  [editEndInput]="editIntervalEndInput()"
+                  [updatePending]="updateIntervalMutation.isPending()"
+                  [deletePending]="deleteIntervalMutation.isPending()"
+                  [readonly]="readonly()"
+                  [canMove]="!readonly() && movableContexts().length > 0"
+                  (editStartInputChange)="editIntervalStartInput.set($event)"
+                  (editEndInputChange)="editIntervalEndInput.set($event)"
+                  (edit)="startIntervalEdit($event)"
+                  (save)="saveIntervalEdit($event)"
+                  (cancel)="cancelIntervalEdit()"
+                  (move)="openMoveDialog($event)"
+                  (delete)="deleteInterval($event)"
+                  (split)="openSplitDialog($event)"
+                ></ctx-context-interval-item>
+              }
+            </div>
           } @else {
-            @for (interval of intervals(); track interval.id) {
-              <ctx-context-interval-item
-                [interval]="interval"
-                [isEditing]="editingIntervalId() === interval.id"
-                [editStartInput]="editIntervalStartInput()"
-                [editEndInput]="editIntervalEndInput()"
-                [updatePending]="updateIntervalMutation.isPending()"
-                [deletePending]="deleteIntervalMutation.isPending()"
-                [readonly]="readonly()"
-                [canMove]="!readonly() && movableContexts().length > 0"
-                (editStartInputChange)="editIntervalStartInput.set($event)"
-                (editEndInputChange)="editIntervalEndInput.set($event)"
-                (edit)="startIntervalEdit($event)"
-                (save)="saveIntervalEdit($event)"
-                (cancel)="cancelIntervalEdit()"
-                (move)="openMoveDialog($event)"
-                (delete)="deleteInterval($event)"
-                (split)="openSplitDialog($event)"
-              ></ctx-context-interval-item>
-            }
+            <p class="ui-empty-state">No intervals yet.</p>
           }
         </div>
       }
 
-      @if (splitDialogInterval(); as interval) {
-        <div
-          class="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center"
-          (click)="closeSplitDialog()"
+      <hlm-dialog
+        [state]="splitDialogInterval() ? 'open' : 'closed'"
+        [disableClose]="splitIntervalMutation.isPending()"
+        (closed)="closeSplitDialog()"
+      >
+        <hlm-dialog-content
+          *brnDialogContent
+          [showCloseButton]="!splitIntervalMutation.isPending()"
+          class="ui-dialog-form"
         >
-          <div class="absolute inset-0 bg-background/65 backdrop-blur-sm"></div>
-          <section
-            class="relative w-full sm:w-[min(92vw,34rem)] max-h-[92dvh] overflow-hidden rounded-t-3xl sm:rounded-2xl border border-border/80 bg-popover text-popover-foreground shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="split-dialog-title"
-            (click)="$event.stopPropagation()"
-          >
-            <header class="flex items-start gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
-              <div
-                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
-              >
-                <ng-icon name="lucideScissors" class="text-lg"></ng-icon>
-              </div>
-              <div class="min-w-0 flex-1 pt-0.5">
-                <h2 id="split-dialog-title" class="text-base font-semibold tracking-tight">
-                  Split interval
-                </h2>
-                <p class="mt-0.5 text-xs leading-5 text-muted-foreground">
-                  Choose where this interval should become two separate entries.
-                </p>
-              </div>
-              <button
-                type="button"
-                class="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                aria-label="Close split dialog"
-                (click)="closeSplitDialog()"
-              >
-                <ng-icon name="lucideX" class="text-base"></ng-icon>
-              </button>
-            </header>
-
-            <div
-              class="flex max-h-[calc(92dvh-9rem)] flex-col gap-5 overflow-y-auto px-5 py-5 sm:px-6"
-            >
-              <div class="rounded-2xl border border-border/80 bg-muted/25 p-4">
-                <div class="flex items-start justify-between gap-4 text-xs">
-                  <div class="min-w-0">
-                    <div class="font-medium text-foreground">
-                      {{ timeZone.formatTime(interval.start) }}
-                    </div>
-                    <div class="mt-0.5 truncate text-muted-foreground">
-                      {{ timeZone.formatDate(interval.start) }}
-                    </div>
-                  </div>
-                  <div class="min-w-0 text-right">
-                    <div class="font-medium text-foreground">
-                      {{ timeZone.formatTime(interval.end) }}
-                    </div>
-                    <div class="mt-0.5 truncate text-muted-foreground">
-                      {{ timeZone.formatDate(interval.end) }}
-                    </div>
-                  </div>
+          <div hlmDialogHeader>
+            <h2 hlmDialogTitle>Split interval</h2>
+            <p hlmDialogDescription>
+              Choose where this interval should become two separate entries.
+            </p>
+          </div>
+          <div class="ui-surface">
+            <div class="flex items-start justify-between gap-4 text-xs">
+              <div class="min-w-0">
+                <div class="font-medium text-foreground">
+                  {{ timeZone.formatTime(splitAsInstant(splitProperties.start)) }}
                 </div>
-
-                <hlm-slider
-                  class="my-4 py-1 [&_[brnSliderTrack]]:h-2 [&_[brnSliderTrack]]:bg-muted [&_[brnSliderRange]]:bg-primary [&_[brnSliderThumb]]:size-5 [&_[brnSliderThumb]]:border-2 [&_[brnSliderThumb]]:border-primary"
-                  [min]="splitProperties.start"
-                  [max]="splitProperties.end"
-                  [step]="splitProperties.step"
-                  [value]="[splitProperties.split]"
-                  (valueChange)="splitProperties.split = $event[0]"
-                ></hlm-slider>
-
-                <div class="flex justify-center">
-                  <div
-                    class="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-foreground shadow-xs"
-                  >
-                    <ng-icon name="lucideClock3" class="text-sm"></ng-icon>
-                    <span class="text-xs font-semibold tabular-nums">
-                      {{ timeZone.formatDateTime(splitAsInstant(splitProperties.split)) }}
-                    </span>
-                  </div>
+                <div class="mt-0.5 truncate text-muted-foreground">
+                  {{ timeZone.formatDate(splitAsInstant(splitProperties.start)) }}
                 </div>
               </div>
-
-              <div>
-                <div class="mb-2.5 flex items-center justify-between gap-3">
-                  <div class="text-xs font-semibold uppercase tracking-label text-muted-foreground">
-                    Result preview
-                  </div>
-                  <div class="text-meta text-muted-foreground">2 intervals</div>
+              <div class="min-w-0 text-right">
+                <div class="font-medium text-foreground">
+                  {{ timeZone.formatTime(splitAsInstant(splitProperties.end)) }}
                 </div>
-                <div class="grid gap-2.5 sm:grid-cols-2">
-                  <div class="rounded-xl border border-border/80 bg-card p-3.5 shadow-xs">
-                    <div class="mb-3 flex items-center justify-between gap-2">
-                      <span class="text-xs font-semibold text-foreground">First interval</span>
-                      <span
-                        class="rounded-md bg-muted px-2 py-0.5 text-caption font-semibold text-muted-foreground"
-                      >
-                        {{ formatSplitDuration(splitProperties.start, splitProperties.split) }}
-                      </span>
-                    </div>
-                    <div class="flex items-center gap-2 text-sm font-medium tabular-nums">
-                      <span>{{ timeZone.formatTime(interval.start) }}</span>
-                      <span class="h-px flex-1 bg-border"></span>
-                      <span>{{ timeZone.formatTime(splitAsInstant(splitProperties.split)) }}</span>
-                    </div>
-                  </div>
-
-                  <div class="rounded-xl border border-border/80 bg-card p-3.5 shadow-xs">
-                    <div class="mb-3 flex items-center justify-between gap-2">
-                      <span class="text-xs font-semibold text-foreground">Second interval</span>
-                      <span
-                        class="rounded-md bg-muted px-2 py-0.5 text-caption font-semibold text-muted-foreground"
-                      >
-                        {{ formatSplitDuration(splitProperties.split, splitProperties.end) }}
-                      </span>
-                    </div>
-                    <div class="flex items-center gap-2 text-sm font-medium tabular-nums">
-                      <span>{{ timeZone.formatTime(splitAsInstant(splitProperties.split)) }}</span>
-                      <span class="h-px flex-1 bg-border"></span>
-                      <span>{{ timeZone.formatTime(interval.end) }}</span>
-                    </div>
-                  </div>
+                <div class="mt-0.5 truncate text-muted-foreground">
+                  {{ timeZone.formatDate(splitAsInstant(splitProperties.end)) }}
                 </div>
               </div>
             </div>
 
-            <footer
-              class="flex flex-col-reverse gap-2 border-t border-border/70 bg-muted/20 px-5 py-4 sm:flex-row sm:justify-end sm:px-6"
-            >
-              <button hlmBtn variant="ghost" class="h-10 px-4 text-xs" (click)="closeSplitDialog()">
-                Cancel
-              </button>
-              <button
-                hlmBtn
-                variant="outline"
-                class="h-10 px-5 text-xs shadow-sm"
-                [disabled]="splitIntervalMutation.isPending()"
-                (click)="splitInterval()"
-              >
-                <ng-icon name="lucideScissors"></ng-icon>
-                {{ splitIntervalMutation.isPending() ? 'Splitting…' : 'Split interval' }}
-              </button>
-            </footer>
-          </section>
-        </div>
-      }
+            <hlm-slider
+              class="my-4 py-2"
+              [ctxSplitTime]="timeZone.formatDateTime(splitAsInstant(splitProperties.split))"
+              [min]="splitProperties.start"
+              [max]="splitProperties.end"
+              [step]="splitProperties.step"
+              [value]="[splitProperties.split]"
+              (valueChange)="splitProperties.split = $event[0]"
+            ></hlm-slider>
 
-      @if (moveDialogInterval(); as interval) {
-        <div
-          class="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center"
-          (click)="closeMoveDialog()"
-        >
-          <div class="absolute inset-0 bg-background/65 backdrop-blur-sm"></div>
-          <section
-            class="relative w-full sm:w-[min(92vw,30rem)] max-h-[92dvh] overflow-hidden rounded-t-3xl sm:rounded-2xl border border-border/80 bg-popover text-popover-foreground shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="move-dialog-title"
-            (click)="$event.stopPropagation()"
-          >
-            <header class="flex items-start gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
+            <div class="flex justify-center">
               <div
-                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
+                class="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-foreground shadow-xs"
               >
-                <ng-icon name="lucideArrowRightLeft" class="text-lg"></ng-icon>
+                <ng-icon name="lucideClock3" class="text-sm"></ng-icon>
+                <span class="text-xs font-semibold tabular-nums">
+                  {{ timeZone.formatDateTime(splitAsInstant(splitProperties.split)) }}
+                </span>
               </div>
-              <div class="min-w-0 flex-1 pt-0.5">
-                <h2 id="move-dialog-title" class="text-base font-semibold tracking-tight">
-                  Move interval
-                </h2>
-                <p class="mt-0.5 text-xs leading-5 text-muted-foreground">
-                  {{ timeZone.formatDate(interval.start) }} ·
-                  {{ timeZone.formatTime(interval.start) }}–{{ timeZone.formatTime(interval.end) }}
-                </p>
-              </div>
-              <button
-                type="button"
-                class="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                aria-label="Close move dialog"
-                (click)="closeMoveDialog()"
-              >
-                <ng-icon name="lucideX" class="text-base"></ng-icon>
-              </button>
-            </header>
-
-            <div class="flex flex-col gap-3 px-5 py-5 sm:px-6">
-              <div>
-                <label
-                  for="move-context-search"
-                  class="mb-2 block text-xs font-medium text-foreground"
-                >
-                  Destination context
-                </label>
-                <ctx-search-select
-                  inputId="move-context-search"
-                  ariaLabel="Destination context"
-                  searchPlaceholder="Search contexts…"
-                  emptyText="No matching contexts"
-                  [options]="moveContextOptions()"
-                  [value]="moveTargetContextId()"
-                  (selectionChange)="selectMoveContext($event)"
-                ></ctx-search-select>
-              </div>
-
-              <p class="text-xs leading-5 text-muted-foreground">
-                The interval keeps its start, end and duration. Only its context changes.
-              </p>
             </div>
+          </div>
 
-            <footer
-              class="flex flex-col-reverse gap-2 border-t border-border/70 bg-muted/20 px-5 py-4 sm:flex-row sm:justify-end sm:px-6"
+          <div>
+            <div class="mb-2.5 flex items-center justify-between gap-3">
+              <div class="ui-section-label">Result preview</div>
+              <div class="text-meta text-muted-foreground">2 intervals</div>
+            </div>
+            <div class="grid gap-2.5 sm:grid-cols-2">
+              <div class="ui-surface bg-card p-3.5 text-card-foreground">
+                <div class="mb-3 flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-foreground">First interval</span>
+                  <span hlmBadge variant="outline" class="text-muted-foreground">
+                    {{ formatSplitDuration(splitProperties.start, splitProperties.split) }}
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 text-sm font-medium tabular-nums">
+                  <span>{{ timeZone.formatTime(splitAsInstant(splitProperties.start)) }}</span>
+                  <span class="h-px flex-1 bg-border"></span>
+                  <span>{{ timeZone.formatTime(splitAsInstant(splitProperties.split)) }}</span>
+                </div>
+              </div>
+
+              <div class="ui-surface bg-card p-3.5 text-card-foreground">
+                <div class="mb-3 flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-foreground">Second interval</span>
+                  <span hlmBadge variant="outline" class="text-muted-foreground">
+                    {{ formatSplitDuration(splitProperties.split, splitProperties.end) }}
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 text-sm font-medium tabular-nums">
+                  <span>{{ timeZone.formatTime(splitAsInstant(splitProperties.split)) }}</span>
+                  <span class="h-px flex-1 bg-border"></span>
+                  <span>{{ timeZone.formatTime(splitAsInstant(splitProperties.end)) }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div hlmDialogFooter>
+            <button
+              hlmBtn
+              variant="outline"
+              [disabled]="splitIntervalMutation.isPending()"
+              (click)="closeSplitDialog()"
             >
-              <button hlmBtn variant="ghost" class="h-10 px-4 text-xs" (click)="closeMoveDialog()">
-                Cancel
-              </button>
-              <button
-                hlmBtn
-                variant="outline"
-                class="h-10 px-5 text-xs shadow-sm"
-                [disabled]="!moveTargetContextId() || moveIntervalMutation.isPending()"
-                (click)="confirmMoveInterval()"
-              >
-                <ng-icon name="lucideArrowRightLeft"></ng-icon>
-                {{ moveIntervalMutation.isPending() ? 'Moving…' : 'Move interval' }}
-              </button>
-            </footer>
-          </section>
-        </div>
-      }
+              Cancel
+            </button>
+            <button hlmBtn [disabled]="splitIntervalMutation.isPending()" (click)="splitInterval()">
+              <ng-icon name="lucideScissors" />
+              {{ splitIntervalMutation.isPending() ? 'Splitting…' : 'Split interval' }}
+            </button>
+          </div>
+        </hlm-dialog-content>
+      </hlm-dialog>
+
+      <hlm-dialog
+        [state]="moveDialogInterval() ? 'open' : 'closed'"
+        [disableClose]="moveIntervalMutation.isPending()"
+        (closed)="closeMoveDialog()"
+      >
+        <hlm-dialog-content
+          *brnDialogContent
+          [showCloseButton]="!moveIntervalMutation.isPending()"
+          class="ui-dialog-form"
+        >
+          <div hlmDialogHeader>
+            <h2 hlmDialogTitle>Move interval</h2>
+            <p hlmDialogDescription>{{ moveDialogDetails() }}</p>
+          </div>
+          <div class="ui-field min-w-0">
+            <label hlmLabel for="move-context-search">Destination context</label>
+            <ctx-search-select
+              inputId="move-context-search"
+              ariaLabel="Destination context"
+              searchPlaceholder="Search contexts…"
+              emptyText="No matching contexts"
+              [options]="moveContextOptions()"
+              [value]="moveTargetContextId()"
+              [disabled]="moveIntervalMutation.isPending()"
+              (selectionChange)="selectMoveContext($event)"
+            />
+            <p class="text-xs leading-5 text-muted-foreground">
+              The start, end and duration stay the same.
+            </p>
+          </div>
+          <div hlmDialogFooter>
+            <button
+              hlmBtn
+              variant="outline"
+              [disabled]="moveIntervalMutation.isPending()"
+              (click)="closeMoveDialog()"
+            >
+              Cancel
+            </button>
+            <button
+              hlmBtn
+              [disabled]="!moveTargetContextId() || moveIntervalMutation.isPending()"
+              (click)="confirmMoveInterval()"
+            >
+              <ng-icon name="lucideArrowRightLeft" />
+              {{ moveIntervalMutation.isPending() ? 'Moving…' : 'Move interval' }}
+            </button>
+          </div>
+        </hlm-dialog-content>
+      </hlm-dialog>
 
       <hlm-alert-dialog
         [state]="intervalPendingDelete() ? 'open' : 'closed'"
@@ -396,20 +374,7 @@ interface SplitProperties {
       </hlm-alert-dialog>
     </div>
   `,
-  styles: `
-    :host {
-      display: flex;
-      width: 100%;
-      flex: 0 0 auto;
-    }
-
-    @media (min-width: 48rem) {
-      :host {
-        flex: 1 1 auto;
-        min-height: 0;
-      }
-    }
-  `,
+  host: { class: 'block w-full @container' },
 })
 export class ContextIntervalListComponent {
   readonly intervalSkeletonItems = [0, 1, 2];
@@ -453,6 +418,7 @@ export class ContextIntervalListComponent {
   readonly editIntervalEndInput = signal('');
   readonly intervalPendingDelete = signal<Interval | null>(null);
   readonly deleteDialogDetails = signal('');
+  readonly moveDialogDetails = signal('');
   readonly moveDialogIntervalId = signal<string | null>(null);
   readonly moveTargetContextId = signal('');
   readonly intervalFormError = signal('');
@@ -653,11 +619,12 @@ export class ContextIntervalListComponent {
       return;
     }
 
-    this.deleteDialogDetails.set(
-      `${this.timeZone.formatDate(interval.start)} · ` +
-        `${this.timeZone.formatTime(interval.start)}–${this.timeZone.formatTime(interval.end)}`,
-    );
+    this.deleteDialogDetails.set(this.intervalDescription(interval));
     this.intervalPendingDelete.set(interval);
+  }
+
+  private intervalDescription(interval: Interval) {
+    return `${this.timeZone.formatDate(interval.start)} · ${this.timeZone.formatTime(interval.start)}–${this.timeZone.formatTime(interval.end)}`;
   }
 
   cancelDeleteInterval() {
@@ -684,13 +651,13 @@ export class ContextIntervalListComponent {
       return;
     }
 
+    this.moveDialogDetails.set(this.intervalDescription(interval));
     this.moveDialogIntervalId.set(interval.id);
     this.moveTargetContextId.set('');
   }
 
   closeMoveDialog() {
     this.moveDialogIntervalId.set(null);
-    this.moveTargetContextId.set('');
   }
 
   selectMoveContext(contextId: string) {

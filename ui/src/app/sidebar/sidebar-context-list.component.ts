@@ -1,6 +1,10 @@
+import { BrnTooltip } from '@spartan-ng/brain/tooltip';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { SidebarStore } from './sidebar.store';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePause, lucidePlay, lucidePlus } from '@ng-icons/lucide';
+import { lucideFocus, lucidePause, lucidePlay, lucidePlus } from '@ng-icons/lucide';
 import { ContextMutations } from '../../api/context/context.mutations';
 import { ContextQueries } from '../../api/context/context.queries';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
@@ -14,31 +18,43 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 
 @Component({
   selector: 'ctx-sidebar-context-list',
-  imports: [NgIcon, RouterLink, LinkifiedTextComponent, HlmSkeletonImports],
-  providers: [provideIcons({ lucidePause, lucidePlay, lucidePlus })],
-  template: ` <div class="group/list flex flex-col gap-1 p-2">
+  imports: [
+    HlmInputImports,
+    HlmButtonImports,
+    BrnTooltip,
+    NgIcon,
+    RouterLink,
+    LinkifiedTextComponent,
+    HlmSkeletonImports,
+  ],
+  providers: [provideIcons({ lucideFocus, lucidePause, lucidePlay, lucidePlus })],
+  template: ` <div class="flex flex-col gap-0.5">
+    <div class="flex items-center justify-between pl-2.5 sidebar-collapsed:hidden">
+      <span class="ui-section-label">Contexts</span>
+      <button
+        hlmBtn
+        variant="ghost"
+        size="icon-sm"
+        (click)="startAddContext()"
+        aria-label="Add new context"
+      >
+        <ng-icon name="lucidePlus" class="text-muted-foreground" />
+      </button>
+    </div>
     @if (isAddingContext()) {
       <input
+        hlmInput
         #newContextInput
         type="text"
-        class="h-7 px-2 rounded-md border bg-background text-dense outline-none focus:ring-1 focus:ring-ring"
+        aria-label="Context name"
+        class="h-8 bg-card text-card-foreground text-dense sidebar-collapsed:hidden"
         placeholder="Context name"
         [value]="newContextName()"
         (input)="onNewContextNameInput($event)"
         (keydown.enter)="confirmAddContext()"
-        (keydown.escape)="cancelAddContext()"
+        (keydown.escape)="$event.stopPropagation(); cancelAddContext()"
       />
-    } @else {
-      <button
-        class="ui-add-slot ui-add-slot-sm justify-center"
-        (click)="startAddContext()"
-        aria-label="Add new context"
-      >
-        <ng-icon name="lucidePlus"></ng-icon>
-        add context
-      </button>
     }
-
     @if (listContextsQuery.isLoading()) {
       <div class="flex flex-col gap-2 px-2 py-1" role="status">
         <span class="sr-only">Loading contexts</span>
@@ -52,22 +68,37 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
     } @else {
       @for (context of contexts(); track context.id) {
         <div
-          class="group flex items-center gap-2 text-dense pl-2 pr-1 py-1 font-medium hover:bg-muted/60 rounded-md cursor-pointer"
-          [routerLink]="['/context', context.id]"
-          role="link"
-          tabindex="0"
+          class="relative flex h-8.5 items-center gap-2.5 rounded-md pl-2.5 text-dense font-medium hover:bg-sidebar-accent/65 sidebar-collapsed:justify-center sidebar-collapsed:px-1"
+          [class.text-primary]="isActiveContext(context.id)"
         >
-          <span class="min-w-0 flex-1 truncate">
+          <a
+            class="absolute inset-0 rounded-md"
+            [routerLink]="['/context', context.id]"
+            [attr.aria-label]="context.name"
+            [brnTooltip]="context.name"
+            position="right"
+            [tooltipDisabled]="!sidebar.compact()"
+            (click)="sidebar.closeMobile()"
+          ></a>
+          <ng-icon
+            name="lucideFocus"
+            class="shrink-0 text-base"
+            [class.text-muted-foreground]="!isActiveContext(context.id)"
+          />
+          <span class="min-w-0 flex-1 truncate sidebar-collapsed:hidden">
             <ctx-linkified-text [text]="context.name" [values]="context" />
           </span>
           <button
+            hlmBtn
+            variant="ghost"
+            size="icon-sm"
             type="button"
-            class="h-6 w-6 shrink-0 rounded flex items-center justify-center text-muted-foreground opacity-60 hover:opacity-100 hover:bg-muted md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+            class="relative text-muted-foreground sidebar-collapsed:hidden"
+            [class.text-success]="isActiveContext(context.id)"
             [disabled]="contextOperationPending()"
             [attr.aria-busy]="pendingContextId() === context.id"
             [attr.aria-label]="(isActiveContext(context.id) ? 'Pause ' : 'Start ') + context.name"
             [title]="(isActiveContext(context.id) ? 'Pause ' : 'Start ') + context.name"
-            [style.opacity]="pendingContextId() === context.id ? 1 : null"
             (click)="toggleContext($event, context)"
           >
             @if (pendingContextId() === context.id) {
@@ -88,6 +119,7 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
   </div>`,
 })
 export class SidebarContextListComponent {
+  readonly sidebar = inject(SidebarStore);
   readonly contextSkeletonItems = [0, 1, 2, 3, 4];
   private contextQueries = inject(ContextQueries);
   private contextMutations = inject(ContextMutations);

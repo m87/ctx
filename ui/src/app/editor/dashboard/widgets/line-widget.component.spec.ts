@@ -108,6 +108,22 @@ describe('LineWidgetComponent', () => {
     expect(status.textContent.trim()).toBe('');
   });
 
+  it('shows one table row per period and preserves missing measurements', () => {
+    const fixture = create({ format: 'number', precision: 0 });
+    fixture.componentRef.setInput('showTable', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect([...host.querySelectorAll('thead th')].map((cell) => cell.textContent.trim())).toEqual([
+      'Period',
+      'Alpha',
+      'Beta',
+    ]);
+    expect(
+      [...host.querySelectorAll('tbody tr:nth-child(2) td')].map((cell) => cell.textContent.trim()),
+    ).toEqual(['3', '—']);
+  });
+
   it('shows the total and omitted series in the summary', () => {
     const fixture = create({ showSummary: true, format: 'number', precision: 0 });
     expect(fixture.nativeElement.textContent).toContain('6');

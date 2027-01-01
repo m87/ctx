@@ -1,4 +1,10 @@
+import { WidgetPropertiesSwitchComponent } from './widget-properties-switch.component';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowUp, lucideArrowDown, lucideTrash2, lucidePlus } from '@ng-icons/lucide';
 import { Component, computed, input, output } from '@angular/core';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
 import {
   DashboardWidgetDefinition,
   BarWidgetDefinition,
@@ -19,412 +25,472 @@ type AdvancedWidget =
 
 @Component({
   selector: 'ctx-advanced-widget-properties',
-  host: { class: 'block min-h-0 overflow-y-auto' },
+  providers: [provideIcons({ lucideArrowUp, lucideArrowDown, lucideTrash2, lucidePlus })],
+  imports: [
+    WidgetPropertiesSwitchComponent,
+    NgIcon,
+    HlmButtonImports,
+    HlmInputImports,
+    HlmLabelImports,
+  ],
+  host: { class: 'block min-w-0' },
   template: `
-    <fieldset class="flex min-w-0 flex-col gap-4 p-3" [disabled]="disabled()">
+    <fieldset class="flex min-w-0 flex-col gap-3.5 p-3.5" [disabled]="disabled()">
       <legend class="sr-only">{{ widget().type }} settings</legend>
-      <label class="ui-field"
-        ><span class="ui-field-label">Title</span
+      <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+        ><span hlmLabel class="text-xs font-medium">Title</span
         ><input
-          class="h-9 rounded-md border border-border bg-background px-2 text-sm"
+          hlmInput
+          class="dashboard-field-control h-9 text-dense"
+          placeholder="Automatic title"
+          maxlength="500"
           [value]="widget().properties.title"
           (input)="setTitle($event)"
       /></label>
-      @if (widget().type !== 'table') {
-        <label class="ui-field"
-          ><span class="ui-field-label">Metric</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="currentMetric()"
-            (change)="setMetric($event)"
-          >
-            @for (metric of metrics; track metric.id) {
-              <option [value]="metric.id">{{ metric.label }}</option>
-            }
-          </select></label
-        >
-      }
-      @if (widget().type === 'heatmap') {
-        <label class="ui-field"
-          ><span class="ui-field-label">Period</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="widget().properties.period"
-            (change)="setHeatmapPeriod($event)"
-          >
-            <option value="last_3_months">Last 3 months</option>
-            <option value="last_6_months">Last 6 months</option>
-            <option value="last_12_months">Last 12 months</option>
-            @for (period of periods; track period.id) {
-              <option [value]="period.id">{{ period.label }}</option>
-            }
-          </select></label
-        >
-      } @else if (widget().type === 'bar') {
-        <label class="ui-field"
-          ><span class="ui-field-label">Group by</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="currentGroup()"
-            (change)="setBarGroup($event)"
-          >
-            <option value="project">Project</option>
-            <option value="context">Context</option>
-            <option value="time">Time</option>
-          </select></label
-        >
-        @if (currentGroup() === 'time') {
-          <label class="ui-field"
-            ><span class="ui-field-label">Bucket</span
+      <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
+        <h4 class="ui-section-label">Data</h4>
+        @if (widget().type !== 'table') {
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Metric</span
             ><select
-              class="h-9 rounded-md border border-border bg-background px-2 text-sm"
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="currentMetric()"
+              (change)="setMetric($event)"
+            >
+              @for (metric of metrics; track metric.id) {
+                <option [value]="metric.id" [selected]="currentMetric() === metric.id">
+                  {{ metric.label }}
+                </option>
+              }
+            </select></label
+          >
+        }
+        @if (widget().type === 'heatmap') {
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Period</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="widget().properties.period"
+              (change)="setHeatmapPeriod($event)"
+            >
+              <option value="last_3_months">Last 3 months</option>
+              <option value="last_6_months">Last 6 months</option>
+              <option value="last_12_months">Last 12 months</option>
+              @for (period of periods; track period.id) {
+                <option [value]="period.id" [selected]="period.id === widget().properties.period">
+                  {{ period.label }}
+                </option>
+              }
+            </select></label
+          >
+        } @else if (widget().type === 'bar') {
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Group by</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="currentGroup()"
+              (change)="setBarGroup($event)"
+            >
+              <option value="project">Project</option>
+              <option value="context">Context</option>
+              <option value="time">Time</option>
+            </select></label
+          >
+          @if (currentGroup() === 'time') {
+            <label
+              class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+              ><span hlmLabel class="text-xs font-medium">Bucket</span
+              ><select
+                class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+                [value]="currentBucket()"
+                (change)="setBarBucket($event)"
+              >
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+              </select></label
+            >
+          }
+        } @else if (widget().type === 'line') {
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Bucket</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
               [value]="currentBucket()"
-              (change)="setBarBucket($event)"
+              (change)="setLineBucket($event)"
             >
               <option value="day">Day</option>
               <option value="week">Week</option>
               <option value="month">Month</option>
             </select></label
           >
-        }
-      } @else if (widget().type === 'line') {
-        <label class="ui-field"
-          ><span class="ui-field-label">Bucket</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="currentBucket()"
-            (change)="setLineBucket($event)"
-          >
-            <option value="day">Day</option>
-            <option value="week">Week</option>
-            <option value="month">Month</option>
-          </select></label
-        >
-        <label class="ui-field"
-          ><span class="ui-field-label">Values</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="currentValueMode()"
-            (change)="setLineMode($event)"
-          >
-            <option value="periodic">Per period</option>
-            <option value="cumulative" [disabled]="currentMetric() !== 'duration.sum'">
-              Cumulative
-            </option>
-          </select></label
-        >
-      } @else if (widget().type === 'table') {
-        <label class="ui-field"
-          ><span class="ui-field-label">Group by</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="currentGroup()"
-            (change)="setTableGroup($event)"
-          >
-            <option value="project">Project</option>
-            <option value="context">Context</option>
-          </select></label
-        >
-      }
-      @if (widget().type !== 'heatmap') {
-        <label class="ui-field"
-          ><span class="ui-field-label">Period</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="widget().properties.period"
-            (change)="setPeriod($event)"
-          >
-            <option value="inherit">Dashboard period</option>
-            @for (period of periods; track period.id) {
-              <option [value]="period.id">{{ period.label }}</option>
-            }
-            <option value="custom">Custom</option>
-          </select></label
-        >
-      }
-      @if (bar(); as config) {
-        @if (config.properties.groupBy !== 'time') {
-          <label class="ui-field"
-            ><span class="ui-field-label">Ranking</span
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Values</span
             ><select
-              class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-              [value]="config.properties.sort.by + ':' + config.properties.sort.direction"
-              (change)="setBarSort($event)"
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="currentValueMode()"
+              (change)="setLineMode($event)"
             >
-              <option value="value:desc">Value descending</option>
-              <option value="value:asc">Value ascending</option>
-              <option value="label:asc">Name ascending</option>
-              <option value="label:desc">Name descending</option>
+              <option value="periodic">Per period</option>
+              <option value="cumulative" [disabled]="currentMetric() !== 'duration.sum'">
+                Cumulative
+              </option>
             </select></label
           >
-          <label class="ui-field"
-            ><span class="ui-field-label">Limit</span
-            ><input
-              type="number"
-              min="2"
-              max="50"
-              class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-              [value]="config.properties.limit ?? 10"
-              (change)="setBarLimit($event)"
-          /></label>
-          @if (config.properties.metric === 'duration.sum') {
-            <label class="flex items-center gap-2 text-sm"
-              ><input
-                type="checkbox"
-                [checked]="config.properties.showOther"
-                (change)="setBarOther($event)"
-              />Include Other</label
+        } @else if (widget().type === 'table') {
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Group by</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="currentGroup()"
+              (change)="setTableGroup($event)"
             >
-          }
+              <option value="project">Project</option>
+              <option value="context">Context</option>
+            </select></label
+          >
         }
-        <label class="ui-field"
-          ><span class="ui-field-label">Orientation</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="config.properties.orientation"
-            (change)="setBarOrientation($event)"
+        @if (widget().type !== 'heatmap') {
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Period</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="widget().properties.period"
+              (change)="setPeriod($event)"
+            >
+              <option value="inherit">Dashboard period</option>
+              @for (period of periods; track period.id) {
+                <option [value]="period.id" [selected]="period.id === widget().properties.period">
+                  {{ period.label }}
+                </option>
+              }
+              <option value="custom">Custom</option>
+            </select></label
           >
-            <option value="horizontal">Horizontal</option>
-            <option value="vertical">Vertical</option>
-          </select></label
-        >
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
-            [checked]="config.properties.showValues"
-            (change)="setBarBoolean('showValues', $event)"
-          />Show values</label
-        >
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
-            [checked]="config.properties.showGrid"
-            (change)="setBarGrid($event)"
-          />Show grid</label
-        >
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
-            [checked]="config.properties.showSummary"
-            (change)="setBarBoolean('showSummary', $event)"
-          />Show summary</label
-        >
-      }
-      @if (heatmap(); as config) {
-        <label class="ui-field"
-          ><span class="ui-field-label">Scale</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="config.properties.scaleMode"
-            (change)="setHeatmapScale($event)"
-          >
-            <option value="auto">Automatic</option>
-            <option value="fixed">Fixed thresholds</option>
-          </select></label
-        >
-        @if (config.properties.scaleMode === 'fixed') {
-          @for (threshold of config.properties.thresholds; track $index) {
-            <label class="ui-field"
-              ><span class="ui-field-label">Threshold {{ $index + 1 }}</span
+        }
+      </section>
+      @if (bar(); as config) {
+        <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
+          <h4 class="ui-section-label">Bars</h4>
+          @if (config.properties.groupBy !== 'time') {
+            <label
+              class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+              ><span hlmLabel class="text-xs font-medium">Ranking</span
+              ><select
+                class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+                [value]="config.properties.sort.by + ':' + config.properties.sort.direction"
+                (change)="setBarSort($event)"
+              >
+                <option value="value:desc">Value descending</option>
+                <option value="value:asc">Value ascending</option>
+                <option value="label:asc">Name ascending</option>
+                <option value="label:desc">Name descending</option>
+              </select></label
+            >
+            <label
+              class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+              ><span hlmLabel class="text-xs font-medium">Limit</span
               ><input
                 type="number"
-                min="0"
-                step="any"
-                class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-                [value]="threshold"
-                (change)="setHeatmapThreshold($index, $event)"
+                min="2"
+                max="50"
+                hlmInput
+                class="dashboard-field-control h-9 text-dense"
+                [value]="config.properties.limit ?? 10"
+                (change)="setBarLimit($event)"
             /></label>
+            @if (config.properties.metric === 'duration.sum') {
+              <ctx-widget-properties-switch
+                label="Include Other"
+                [disabled]="disabled()"
+                [checked]="config.properties.showOther"
+                (checkedChange)="setBarOther($event)"
+              />
+            }
           }
-        }
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
-            [checked]="config.properties.showMonthLabels"
-            (change)="setHeatmapLabels('showMonthLabels', $event)"
-          />Show month labels</label
-        >
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
-            [checked]="config.properties.showDayLabels"
-            (change)="setHeatmapLabels('showDayLabels', $event)"
-          />Show day labels</label
-        >
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
-            [checked]="config.properties.showLegend"
-            (change)="setHeatmapBoolean('showLegend', $event)"
-          />Show legend</label
-        >
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Orientation</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="config.properties.orientation"
+              (change)="setBarOrientation($event)"
+            >
+              <option value="horizontal">Horizontal</option>
+              <option value="vertical">Vertical</option>
+            </select></label
+          >
+          <ctx-widget-properties-switch
+            label="Show values"
+            [disabled]="disabled()"
+            [checked]="config.properties.showValues"
+            (checkedChange)="setBarBoolean('showValues', $event)"
+          />
+          <ctx-widget-properties-switch
+            label="Show grid"
+            [disabled]="disabled()"
+            [checked]="config.properties.showGrid"
+            (checkedChange)="setBarGrid($event)"
+          />
+          <ctx-widget-properties-switch
+            label="Show summary"
+            [disabled]="disabled()"
             [checked]="config.properties.showSummary"
-            (change)="setHeatmapBoolean('showSummary', $event)"
-          />Show summary</label
-        >
+            (checkedChange)="setBarBoolean('showSummary', $event)"
+          />
+        </section>
+      }
+      @if (heatmap(); as config) {
+        <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
+          <h4 class="ui-section-label">Scale and labels</h4>
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Scale</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="config.properties.scaleMode"
+              (change)="setHeatmapScale($event)"
+            >
+              <option value="auto">Automatic</option>
+              <option value="fixed">Fixed thresholds</option>
+            </select></label
+          >
+          @if (config.properties.scaleMode === 'fixed') {
+            @for (threshold of config.properties.thresholds; track $index) {
+              <label
+                class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+                ><span hlmLabel class="text-xs font-medium">Threshold {{ $index + 1 }}</span
+                ><input
+                  type="number"
+                  min="0"
+                  step="any"
+                  hlmInput
+                  class="dashboard-field-control h-9 text-dense"
+                  [value]="threshold"
+                  (change)="setHeatmapThreshold($index, $event)"
+              /></label>
+            }
+          }
+          <ctx-widget-properties-switch
+            label="Show month labels"
+            [disabled]="disabled()"
+            [checked]="config.properties.showMonthLabels"
+            (checkedChange)="setHeatmapLabels('showMonthLabels', $event)"
+          />
+          <ctx-widget-properties-switch
+            label="Show day labels"
+            [disabled]="disabled()"
+            [checked]="config.properties.showDayLabels"
+            (checkedChange)="setHeatmapLabels('showDayLabels', $event)"
+          />
+          <ctx-widget-properties-switch
+            label="Show legend"
+            [disabled]="disabled()"
+            [checked]="config.properties.showLegend"
+            (checkedChange)="setHeatmapBoolean('showLegend', $event)"
+          />
+          <ctx-widget-properties-switch
+            label="Show summary"
+            [disabled]="disabled()"
+            [checked]="config.properties.showSummary"
+            (checkedChange)="setHeatmapBoolean('showSummary', $event)"
+          />
+        </section>
       }
       @if (line(); as config) {
-        <label class="ui-field"
-          ><span class="ui-field-label">Series</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="config.properties.seriesBy"
-            (change)="setLineSeriesBy($event)"
+        <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
+          <h4 class="ui-section-label">Series and style</h4>
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Series</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="config.properties.seriesBy"
+              (change)="setLineSeriesBy($event)"
+            >
+              <option value="none">Total</option>
+              <option value="project">Project</option>
+              <option value="context">Context</option>
+            </select></label
           >
-            <option value="none">Total</option>
-            <option value="project">Project</option>
-            <option value="context">Context</option>
-          </select></label
-        >
-        @if (config.properties.seriesBy !== 'none') {
-          <label class="ui-field"
-            ><span class="ui-field-label">Series limit</span
+          @if (config.properties.seriesBy !== 'none') {
+            <label
+              class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+              ><span hlmLabel class="text-xs font-medium">Series limit</span
+              ><input
+                type="number"
+                min="1"
+                max="5"
+                hlmInput
+                class="dashboard-field-control h-9 text-dense"
+                [value]="config.properties.seriesLimit"
+                (change)="setLineSeriesLimit($event)"
+            /></label>
+          }
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Render style</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="config.properties.renderMode"
+              (change)="setLineRenderMode($event)"
+            >
+              <option value="points">Points</option>
+              <option value="linear">Straight lines</option>
+              <option value="smooth">Smoothed lines</option>
+            </select></label
+          >
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Target</span
             ><input
               type="number"
-              min="1"
-              max="5"
-              class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-              [value]="config.properties.seriesLimit"
-              (change)="setLineSeriesLimit($event)"
+              min="0"
+              step="any"
+              hlmInput
+              class="dashboard-field-control h-9 text-dense"
+              [value]="config.properties.targetValue ?? ''"
+              (change)="setLineTarget($event)"
           /></label>
-        }
-        <label class="ui-field"
-          ><span class="ui-field-label">Render style</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="config.properties.renderMode"
-            (change)="setLineRenderMode($event)"
-          >
-            <option value="points">Points</option>
-            <option value="linear">Straight lines</option>
-            <option value="smooth">Smoothed lines</option>
-          </select></label
-        >
-        <label class="ui-field"
-          ><span class="ui-field-label">Target</span
-          ><input
-            type="number"
-            min="0"
-            step="any"
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="config.properties.targetValue ?? ''"
-            (change)="setLineTarget($event)"
-        /></label>
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
+          <ctx-widget-properties-switch
+            label="Show legend"
+            [disabled]="disabled()"
             [checked]="config.properties.showLegend"
-            (change)="setLineBoolean('showLegend', $event)"
-          />Show legend</label
-        >
-        <label class="flex items-center gap-2 text-sm"
-          ><input
-            type="checkbox"
+            (checkedChange)="setLineBoolean('showLegend', $event)"
+          />
+          <ctx-widget-properties-switch
+            label="Show summary"
+            [disabled]="disabled()"
             [checked]="config.properties.showSummary"
-            (change)="setLineBoolean('showSummary', $event)"
-          />Show summary</label
-        >
+            (checkedChange)="setLineBoolean('showSummary', $event)"
+          />
+        </section>
       }
       @if (table(); as config) {
-        <label class="ui-field"
-          ><span class="ui-field-label">Sort direction</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="config.properties.sort.direction"
-            (change)="setTableDirection($event)"
+        <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
+          <h4 class="ui-section-label">Table layout</h4>
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Sort direction</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="config.properties.sort.direction"
+              (change)="setTableDirection($event)"
+            >
+              <option value="desc">Descending</option>
+              <option value="asc">Ascending</option>
+            </select></label
           >
-            <option value="desc">Descending</option>
-            <option value="asc">Ascending</option>
-          </select></label
-        >
-        <label class="ui-field"
-          ><span class="ui-field-label">Page size</span
-          ><select
-            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-            [value]="config.properties.pageSize"
-            (change)="setTablePageSize($event)"
+          <label class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"
+            ><span hlmLabel class="text-xs font-medium">Page size</span
+            ><select
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
+              [value]="config.properties.pageSize"
+              (change)="setTablePageSize($event)"
+            >
+              <option value="10">10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select></label
           >
-            <option value="10">10</option>
-            <option value="25">25</option>
-            <option value="50">50</option>
-            <option value="100">100</option>
-          </select></label
-        >
-        <section class="flex flex-col gap-2 border-t border-border/65 pt-3">
-          <h4 class="text-sm font-medium">Columns</h4>
+        </section>
+        <section class="flex min-w-0 flex-col gap-2 border-t border-border/70 pt-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="ui-section-label">Columns</h4>
+            <span class="text-meta text-muted-foreground">{{ visibleTableCount() }} visible</span>
+          </div>
           @for (column of config.properties.columns; track column.id; let index = $index) {
-            <div class="flex flex-col gap-2 rounded-md border border-border p-2">
+            <div
+              class="flex min-w-0 flex-col gap-2 rounded-xl border border-border/70 bg-muted/25 px-2.5 pb-2.5 pt-1.5"
+            >
+              <div class="flex items-center gap-0.5">
+                <span class="mr-auto text-xs font-medium">Column {{ index + 1 }}</span>
+                <button
+                  type="button"
+                  hlmBtn
+                  variant="ghost"
+                  size="icon-sm"
+                  [attr.aria-label]="'Move column ' + (index + 1) + ' up'"
+                  title="Move up"
+                  [disabled]="index === 0"
+                  (click)="moveTableColumn(index, -1)"
+                >
+                  <ng-icon name="lucideArrowUp" />
+                </button>
+                <button
+                  type="button"
+                  hlmBtn
+                  variant="ghost"
+                  size="icon-sm"
+                  [attr.aria-label]="'Move column ' + (index + 1) + ' down'"
+                  title="Move down"
+                  [disabled]="index === config.properties.columns.length - 1"
+                  (click)="moveTableColumn(index, 1)"
+                >
+                  <ng-icon name="lucideArrowDown" />
+                </button>
+                <button
+                  type="button"
+                  hlmBtn
+                  variant="destructive"
+                  size="icon-sm"
+                  class="ml-1"
+                  [attr.aria-label]="'Remove column ' + (index + 1)"
+                  title="Remove column"
+                  [disabled]="config.properties.columns.length <= 1"
+                  (click)="removeTableColumn(index)"
+                >
+                  <ng-icon name="lucideTrash2" />
+                </button>
+              </div>
               <select
-                class="rounded-md border border-border bg-background p-1 text-xs"
+                class="ui-select-trigger h-8 min-w-0 rounded-lg bg-background text-foreground"
+                aria-label="Column metric"
                 [value]="column.metric"
                 (change)="setTableColumnMetric(index, $event)"
               >
                 @for (metric of metrics; track metric.id) {
-                  <option [value]="metric.id" [disabled]="tableMetricUsed(metric.id, index)">
+                  <option
+                    [value]="metric.id"
+                    [selected]="metric.id === column.metric"
+                    [disabled]="tableMetricUsed(metric.id, index)"
+                  >
                     {{ metric.label }}
                   </option>
                 }
               </select>
               <input
-                class="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                hlmInput
+                class="dashboard-field-control h-8"
                 maxlength="100"
                 aria-label="Column label"
+                placeholder="Column label"
                 [value]="column.label"
                 (input)="setTableColumnLabel(index, $event)"
               />
-              <div class="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  class="rounded border border-border px-2 py-1 text-xs"
-                  [disabled]="index === 0"
-                  (click)="moveTableColumn(index, -1)"
-                >
-                  Move up</button
-                ><button
-                  type="button"
-                  class="rounded border border-border px-2 py-1 text-xs"
-                  [disabled]="index === config.properties.columns.length - 1"
-                  (click)="moveTableColumn(index, 1)"
-                >
-                  Move down</button
-                ><button
-                  type="button"
-                  class="rounded border border-border px-2 py-1 text-xs"
-                  [disabled]="config.properties.columns.length <= 1"
-                  (click)="removeTableColumn(index)"
-                >
-                  Remove
-                </button>
-              </div>
-              <label class="flex items-center gap-2 text-xs"
-                ><input
-                  type="checkbox"
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <ctx-widget-properties-switch
+                  label="Visible"
                   [checked]="column.visible"
-                  [disabled]="column.visible && visibleTableCount() <= 1"
-                  (change)="setTableColumnVisible(index, $event)"
-                />Visible</label
-              >
-              <label class="flex items-center gap-2 text-xs"
-                ><input
-                  type="checkbox"
+                  [disabled]="disabled() || (column.visible && visibleTableCount() <= 1)"
+                  (checkedChange)="setTableColumnVisible(index, $event)"
+                />
+                <ctx-widget-properties-switch
+                  label="Show bar"
                   [checked]="column.showBar"
                   [disabled]="
-                    column.metric !== 'duration.sum' && column.metric !== 'time_share.ratio'
+                    disabled() ||
+                    (column.metric !== 'duration.sum' && column.metric !== 'time_share.ratio')
                   "
-                  (change)="setTableColumnBar(index, $event)"
-                />Show bar</label
-              >
+                  (checkedChange)="setTableColumnBar(index, $event)"
+                />
+              </div>
             </div>
           }
           <button
             type="button"
-            class="rounded border border-border px-2 py-1 text-sm"
+            hlmBtn
+            variant="outline"
+            size="sm"
             [disabled]="config.properties.columns.length >= 7 || !availableTableMetric()"
             (click)="addTableColumn()"
           >
-            Add column
+            <ng-icon name="lucidePlus" />Add column
           </button>
         </section>
       }
@@ -643,12 +709,12 @@ export class AdvancedWidgetPropertiesComponent {
     if (widget.type === 'bar' && Number.isInteger(value) && value >= 2 && value <= 50)
       this.widgetChange.emit({ ...widget, properties: { ...widget.properties, limit: value } });
   }
-  setBarOther(event: Event): void {
+  setBarOther(checked: boolean): void {
     const widget = this.widget();
     if (widget.type === 'bar')
       this.widgetChange.emit({
         ...widget,
-        properties: { ...widget.properties, showOther: (event.target as HTMLInputElement).checked },
+        properties: { ...widget.properties, showOther: checked },
       });
   }
   setBarOrientation(event: Event): void {
@@ -660,20 +726,20 @@ export class AdvancedWidgetPropertiesComponent {
         properties: { ...widget.properties, orientation: value },
       });
   }
-  setBarBoolean(key: 'showValues' | 'showSummary', event: Event): void {
+  setBarBoolean(key: 'showValues' | 'showSummary', checked: boolean): void {
     const widget = this.widget();
     if (widget.type === 'bar')
       this.widgetChange.emit({
         ...widget,
-        properties: { ...widget.properties, [key]: (event.target as HTMLInputElement).checked },
+        properties: { ...widget.properties, [key]: checked },
       });
   }
-  setBarGrid(event: Event): void {
+  setBarGrid(checked: boolean): void {
     const widget = this.widget();
     if (widget.type === 'bar')
       this.widgetChange.emit({
         ...widget,
-        properties: { ...widget.properties, showGrid: (event.target as HTMLInputElement).checked },
+        properties: { ...widget.properties, showGrid: checked },
       });
   }
   setHeatmapScale(event: Event): void {
@@ -706,20 +772,20 @@ export class AdvancedWidgetPropertiesComponent {
     if (thresholds.length === 3 && thresholds[0] < thresholds[1] && thresholds[1] < thresholds[2])
       this.widgetChange.emit({ ...widget, properties: { ...widget.properties, thresholds } });
   }
-  setHeatmapBoolean(key: 'showLegend' | 'showSummary', event: Event): void {
+  setHeatmapBoolean(key: 'showLegend' | 'showSummary', checked: boolean): void {
     const widget = this.widget();
     if (widget.type === 'heatmap')
       this.widgetChange.emit({
         ...widget,
-        properties: { ...widget.properties, [key]: (event.target as HTMLInputElement).checked },
+        properties: { ...widget.properties, [key]: checked },
       });
   }
-  setHeatmapLabels(key: 'showMonthLabels' | 'showDayLabels', event: Event): void {
+  setHeatmapLabels(key: 'showMonthLabels' | 'showDayLabels', checked: boolean): void {
     const widget = this.widget();
     if (widget.type === 'heatmap')
       this.widgetChange.emit({
         ...widget,
-        properties: { ...widget.properties, [key]: (event.target as HTMLInputElement).checked },
+        properties: { ...widget.properties, [key]: checked },
       });
   }
   setLineSeriesBy(event: Event): void {
@@ -756,12 +822,12 @@ export class AdvancedWidgetPropertiesComponent {
         properties: { ...widget.properties, targetValue: value },
       });
   }
-  setLineBoolean(key: 'showLegend' | 'showSummary', event: Event): void {
+  setLineBoolean(key: 'showLegend' | 'showSummary', checked: boolean): void {
     const widget = this.widget();
     if (widget.type === 'line')
       this.widgetChange.emit({
         ...widget,
-        properties: { ...widget.properties, [key]: (event.target as HTMLInputElement).checked },
+        properties: { ...widget.properties, [key]: checked },
       });
   }
   setTableDirection(event: Event): void {
@@ -830,9 +896,8 @@ export class AdvancedWidgetPropertiesComponent {
         },
       });
   }
-  setTableColumnVisible(index: number, event: Event): void {
-    const widget = this.widget(),
-      visible = (event.target as HTMLInputElement).checked;
+  setTableColumnVisible(index: number, visible: boolean): void {
+    const widget = this.widget();
     if (
       widget.type !== 'table' ||
       (visible === false &&
@@ -855,9 +920,8 @@ export class AdvancedWidgetPropertiesComponent {
       this.widgetChange.emit({ ...widget, properties: { ...widget.properties, columns, sort } });
     }
   }
-  setTableColumnBar(index: number, event: Event): void {
-    const widget = this.widget(),
-      showBar = (event.target as HTMLInputElement).checked;
+  setTableColumnBar(index: number, showBar: boolean): void {
+    const widget = this.widget();
     if (widget.type === 'table')
       this.widgetChange.emit({
         ...widget,

@@ -1,3 +1,6 @@
+import { BrnTooltip } from '@spartan-ng/brain/tooltip';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { SidebarStore } from './sidebar.store';
 import { Component, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -14,7 +17,7 @@ import { HlmIcon } from '@spartan-ng/helm/icon';
 import { ProjectQueries } from '../../api/project/project.queries';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { ProjectMutations } from '../../api/project/project.mutations';
-import { SelectProject } from './workspace.state';
+import { SelectProject, WorkspaceState } from './workspace.state';
 import { Router, RouterLink } from '@angular/router';
 import { LinkifiedTextComponent } from '../shared/linkified-text.component';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -22,6 +25,8 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 @Component({
   selector: 'ctx-project-widget',
   imports: [
+    HlmInputImports,
+    BrnTooltip,
     NgIcon,
     HlmIcon,
     HlmButtonImports,
@@ -40,125 +45,144 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
     }),
   ],
   template: `
-    <div class="flex flex-col h-full">
-      <div class="flex-1 overflow-auto">
-        <div
-          class="flex items-center justify-between w-full gap-1 px-4 py-2 text-sm font-semibold text-muted-foreground"
-        >
-          @if (selectedProjectId()) {
-            <div class="flex min-w-0 items-center">
-              <ng-icon
-                hlm
-                name="lucideArrowLeft"
-                size="18px"
-                class="shrink-0 cursor-pointer"
-                (click)="selectProject(this.projectDetailsQuery.data()?.parentId ?? '')"
-              ></ng-icon>
-              @if (projectDetailsQuery.isLoading()) {
-                <hlm-skeleton class="h-3.5 w-24 ml-1"></hlm-skeleton>
-              } @else {
-                <span
-                  class="ml-1 min-w-0 truncate cursor-pointer"
-                  [routerLink]="['/project', selectedProjectId()]"
-                >
-                  <ctx-linkified-text [text]="projectDetailsQuery.data()?.name ?? ''" />
-                </span>
-              }
-            </div>
-          } @else {
-            <span class="ml-1 text-xs">PROJECTS</span>
-          }
-          <ng-icon
-            hlm
-            name="lucidePlus"
-            size="20px"
-            class="w-4 h-4 mr-1 justify-end cursor-pointer"
-            (click)="newProject.set(!newProject())"
-          ></ng-icon>
-        </div>
-
-        @if (newProject()) {
-          <div class="flex border rounded-md bg-card border-dashed items-center mx-2 my-2">
-            <input
-              type="text"
-              placeholder="New project name"
-              class="w-full px-2 py-1 focus:outline-none focus:ring focus:border-ring outline-none bg-transparent text-sm"
-              [value]="newProjectName()"
-              (input)="onNewProjectNameInput($event)"
-              (keydown.enter)="createProject()"
-              (keydown.escape)="cancelProject()"
-            />
-            <button
-              hlmBtn
-              variant="ghost"
-              [disabled]="createProjectMutation.isPending()"
-              (click)="createProject()"
-            >
-              <ng-icon hlm name="lucideCheck" size="15px"></ng-icon>
-            </button>
-            <button hlmBtn variant="ghost" (click)="cancelProject()">
-              <ng-icon hlm name="lucideX" size="15px"></ng-icon>
-            </button>
-          </div>
-        }
-
-        @if (subprojectsQuery.isLoading()) {
-          <div class="px-5 py-2 flex flex-col gap-4" role="status">
-            <span class="sr-only">Loading projects</span>
-            @for (item of projectSkeletonItems; track item) {
-              <div class="flex items-center gap-2">
-                <hlm-skeleton class="size-3.5 shrink-0"></hlm-skeleton>
-                <hlm-skeleton class="h-3.5 w-full" [class.max-w-28]="item % 2 === 0"></hlm-skeleton>
-              </div>
+    <div class="flex flex-col gap-0.5">
+      <div
+        class="flex items-center justify-between gap-1 pl-2.5 sidebar-collapsed:justify-center sidebar-collapsed:px-0"
+      >
+        @if (selectedProjectId()) {
+          <button
+            hlmBtn
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Parent project"
+            brnTooltip="Parent project"
+            position="right"
+            (click)="selectProject(projectDetailsQuery.data()?.parentId ?? '')"
+          >
+            <ng-icon name="lucideArrowLeft" />
+          </button>
+          <div
+            class="relative min-w-0 flex-1 truncate text-dense font-semibold sidebar-collapsed:hidden"
+          >
+            @if (projectDetailsQuery.isLoading()) {
+              <hlm-skeleton class="h-3.5 w-24" />
+            } @else {
+              <a
+                class="absolute inset-0 rounded-md"
+                [routerLink]="['/project', selectedProjectId()]"
+                [attr.aria-label]="projectDetailsQuery.data()?.name"
+                (click)="sidebar.closeMobile()"
+              ></a>
+              <ctx-linkified-text [text]="projectDetailsQuery.data()?.name ?? ''" />
             }
           </div>
         } @else {
-          @for (project of subprojectsQuery.data(); track project.id) {
-            <div
-              class="flex items-center justify-between w-full gap-1 px-5 py-2 text-sm font-semibold text-muted-foreground hover:bg-muted/50 cursor-pointer"
-              (click)="selectProject(project.id)"
-            >
-              <div class="flex items-center">
-                <ng-icon hlm name="lucideFolder" size="14px" class="w-4 h-4 mr-1"></ng-icon>
-                <span class="ml-1">
-                  <ctx-linkified-text [text]="project.name" />
-                </span>
-              </div>
-              <div>
-                <ng-icon
-                  hlm
-                  name="lucideChevronRight"
-                  size="14px"
-                  class="w-4 h-4 ml-auto"
-                ></ng-icon>
-              </div>
+          <span class="ui-section-label sidebar-collapsed:hidden">Projects</span>
+        }
+        <button
+          hlmBtn
+          variant="ghost"
+          size="icon-sm"
+          class="sidebar-collapsed:hidden"
+          aria-label="Add project"
+          [attr.aria-expanded]="newProject()"
+          (click)="newProject.set(!newProject())"
+        >
+          <ng-icon name="lucidePlus" class="text-muted-foreground" />
+        </button>
+      </div>
+      @if (newProject()) {
+        <div class="flex items-center gap-1 sidebar-collapsed:hidden">
+          <input
+            hlmInput
+            type="text"
+            aria-label="New project name"
+            placeholder="New project name"
+            class="h-8 min-w-0 flex-1 px-2 text-dense bg-card text-card-foreground"
+            [value]="newProjectName()"
+            (input)="onNewProjectNameInput($event)"
+            (keydown.enter)="createProject()"
+            (keydown.escape)="$event.stopPropagation(); cancelProject()"
+          />
+          <button
+            hlmBtn
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Create project"
+            [disabled]="!newProjectName().trim() || createProjectMutation.isPending()"
+            (click)="createProject()"
+          >
+            <ng-icon hlm name="lucideCheck" size="15px"></ng-icon>
+          </button>
+          <button
+            hlmBtn
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Cancel"
+            (click)="cancelProject()"
+          >
+            <ng-icon hlm name="lucideX" size="15px"></ng-icon>
+          </button>
+        </div>
+      }
+
+      @if (subprojectsQuery.isLoading()) {
+        <div class="px-5 py-2 flex flex-col gap-4" role="status">
+          <span class="sr-only">Loading projects</span>
+          @for (item of projectSkeletonItems; track item) {
+            <div class="flex items-center gap-2">
+              <hlm-skeleton class="size-3.5 shrink-0"></hlm-skeleton>
+              <hlm-skeleton class="h-3.5 w-full" [class.max-w-28]="item % 2 === 0"></hlm-skeleton>
             </div>
           }
+        </div>
+      } @else {
+        @for (project of subprojectsQuery.data(); track project.id) {
+          <div
+            class="relative flex h-8.5 items-center gap-2.5 rounded-md px-2.5 text-dense font-medium hover:bg-sidebar-accent/65 sidebar-collapsed:justify-center sidebar-collapsed:px-1"
+          >
+            <a
+              class="absolute inset-0 rounded-md"
+              [routerLink]="['/project', project.id]"
+              [attr.aria-label]="project.name"
+              [brnTooltip]="project.name"
+              position="right"
+              [tooltipDisabled]="!sidebar.compact()"
+              (click)="activateProject(project.id)"
+            ></a>
+            <ng-icon name="lucideFolder" class="shrink-0 text-base text-muted-foreground" />
+            <span class="min-w-0 flex-1 truncate sidebar-collapsed:hidden"
+              ><ctx-linkified-text [text]="project.name"
+            /></span>
+            @if (!sidebar.compact()) {
+              <ng-icon name="lucideChevronRight" class="shrink-0 text-muted-foreground" />
+            }
+          </div>
         }
-      </div>
+      }
     </div>
   `,
   styles: [],
 })
 export class ProjectWidgetComponent {
+  readonly sidebar = inject(SidebarStore);
   readonly projectSkeletonItems = [0, 1, 2];
   private readonly store = inject(Store);
   private readonly projectQueries = inject(ProjectQueries);
   private readonly projectMutations = inject(ProjectMutations);
   readonly router = inject(Router);
   readonly subprojectsQuery = injectQuery(() =>
-    this.projectQueries.subprojects(this.selectedProjectId(), this.selectedWorkspaceId()),
+    this.projectQueries.subprojects(
+      this.selectedProjectId() ?? '',
+      this.selectedWorkspaceId() ?? '',
+    ),
   );
   readonly projectDetailsQuery = injectQuery(() =>
     this.projectQueries.get(this.selectedProjectId() ?? ''),
   );
   readonly createProjectMutation = injectMutation(() => this.projectMutations.create());
-  readonly selectedProjectId = this.store.selectSignal(
-    (state) => state.workspace.selectedProjectId,
-  );
-  readonly selectedWorkspaceId = this.store.selectSignal(
-    (state) => state.workspace.selectedWorkspaceId,
-  );
+  readonly selectedProjectId = this.store.selectSignal(WorkspaceState.selectedProjectId);
+  readonly selectedWorkspaceId = this.store.selectSignal(WorkspaceState.selectedWorkspaceId);
   newProject = signal(false);
   newProjectName = signal('');
 
@@ -193,6 +217,11 @@ export class ProjectWidgetComponent {
   cancelProject(): void {
     this.newProject.set(false);
     this.newProjectName.set('');
+  }
+
+  activateProject(projectId: string): void {
+    this.store.dispatch(new SelectProject(projectId));
+    this.sidebar.closeMobile();
   }
 
   selectProject(projectId: string): void {

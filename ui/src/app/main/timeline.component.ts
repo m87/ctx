@@ -1,10 +1,14 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideMaximize2, lucideMinimize2 } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { BrnTooltip } from '@spartan-ng/brain/tooltip';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 import { DateTime } from 'luxon';
 import { IntervalQueries } from '../../api/interval/interval.queries';
 import { DayIntervalsResponse } from '../../api/interval/interval.service';
-import { colorHash } from '../utils';
+import { chartColor } from '../utils';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith } from 'rxjs/operators';
 import { Store } from '@ngxs/store';
@@ -28,82 +32,90 @@ const EMPTY_DAY_INTERVALS: DayIntervalsResponse = {
 };
 
 @Component({
-  imports: [RouterLink, HlmSkeletonImports],
+  providers: [provideIcons({ lucideMaximize2, lucideMinimize2 })],
+  imports: [BrnTooltip, NgIcon, HlmButtonImports, RouterLink, HlmSkeletonImports],
   selector: 'ctx-timeline',
   template: `
-    <div class="w-full border-t bg-background px-4 py-2">
-      <div class="text-caption text-muted-foreground mb-1.5 tracking-label uppercase">
-        Timeline — {{ formatDate(selectedDay()) }}
-      </div>
-
-      <div class="relative h-3.25 mb-1">
-        @for (mark of hourMarks(); track mark.minute; let first = $first; let last = $last) {
-          <div
-            class="absolute text-label text-muted-foreground whitespace-nowrap leading-none"
-            [class.-translate-x-1/2]="!first && !last"
-            [class.-translate-x-full]="last"
-            [style.left.%]="getHourPosition(mark.minute)"
+    <footer class="border-t bg-card text-card-foreground">
+      <div class="w-full p-3">
+        <div class="mb-1.5 flex h-7 items-center gap-2">
+          <h2 class="text-sm font-semibold tracking-tight">Timeline</h2>
+          <span class="hidden text-xs text-muted-foreground sm:inline">{{
+            formatDate(selectedDay())
+          }}</span>
+          @if (selectedContext(); as context) {
+            <a
+              class="min-w-0 truncate text-xs text-primary hover:underline"
+              [routerLink]="['/context', context.id]"
+              >{{ context.name }}</a
+            >
+          }
+          <span class="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{{
+            rangeLabel()
+          }}</span>
+          <button
+            hlmBtn
+            variant="ghost"
+            size="icon-sm"
+            [disabled]="!intervals().length"
+            [attr.aria-label]="rangeMode() === 'full-day' ? 'Show interval range' : 'Show full day'"
+            (click)="toggleRange()"
           >
-            {{ mark.label }}
-          </div>
-        }
-      </div>
+            <ng-icon [name]="rangeMode() === 'full-day' ? 'lucideMinimize2' : 'lucideMaximize2'" />
+          </button>
+        </div>
+        <div class="relative h-4 mb-1">
+          @for (mark of hourMarks(); track mark.minute; let first = $first; let last = $last) {
+            <div
+              class="absolute text-meta text-muted-foreground whitespace-nowrap leading-none"
+              [class.-translate-x-1/2]="!first && !last"
+              [class.-translate-x-full]="last"
+              [style.left.%]="getHourPosition(mark.minute)"
+            >
+              {{ mark.label }}
+            </div>
+          }
+        </div>
 
-      <div class="relative h-3.5">
-        @for (mark of hourMarks(); track mark.minute) {
-          <div
-            class="absolute top-0 bottom-0 border-l border-border pointer-events-none"
-            [style.left.%]="getHourPosition(mark.minute)"
-          ></div>
-        }
+        <div class="relative h-5">
+          @for (mark of hourMarks(); track mark.minute) {
+            <div
+              class="absolute top-0 bottom-0 border-l border-border pointer-events-none"
+              [class.-translate-x-full]="$last"
+              [style.left.%]="getHourPosition(mark.minute)"
+            ></div>
+          }
 
-        @if (dayIntervalsQuery.isLoading()) {
-          <hlm-skeleton class="h-full w-full"></hlm-skeleton>
-        } @else {
-          <div class="absolute inset-0 bg-muted/30 rounded-lg"></div>
+          @if (dayIntervalsQuery.isLoading()) {
+            <hlm-skeleton class="h-full w-full"></hlm-skeleton>
+          } @else {
+            <div class="absolute inset-0 bg-muted rounded-sm"></div>
 
-          @for (interval of intervals(); track interval.id) {
-            @if (getWidth(interval.startMinutes, interval.endMinutes) > 0) {
-              <button
-                type="button"
-                class="absolute top-0 h-full rounded-md opacity-85 hover:opacity-100 hover:scale-y-110 transition-all duration-100 origin-center cursor-pointer focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
-                [style.background-color]="interval.color"
-                [style.left.%]="getLeft(interval.startMinutes)"
-                [style.width.%]="getWidth(interval.startMinutes, interval.endMinutes)"
-                [attr.aria-label]="'Interval from ' + interval.from + ' to ' + interval.to"
-                (click)="selectLegendContext(interval.contextId)"
-              ></button>
+            @for (interval of intervals(); track interval.id) {
+              @if (getWidth(interval.startMinutes, interval.endMinutes) > 0) {
+                <button
+                  type="button"
+                  class="absolute top-0 h-full rounded-sm hover:opacity-80 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  [style.background-color]="colors().get(interval.contextId)"
+                  [brnTooltip]="interval.label"
+                  [style.left.%]="getLeft(interval.startMinutes)"
+                  [style.width.%]="getWidth(interval.startMinutes, interval.endMinutes)"
+                  [attr.aria-label]="interval.label"
+                  (click)="selectLegendContext(interval.contextId)"
+                ></button>
+              }
             }
           }
-        }
-      </div>
+        </div>
 
-      <div class="flex flex-wrap gap-x-3 gap-y-1.5 mt-2">
         @if (dayIntervalsQuery.isLoading()) {
           <span class="sr-only" role="status">Loading timeline</span>
-          @for (item of legendSkeletonItems; track item) {
-            <hlm-skeleton class="h-2.5 w-20"></hlm-skeleton>
-          }
-        } @else {
-          @for (context of visibleLegendContexts(); track context.id) {
-            <a
-              class="flex items-center gap-1.5 text-caption text-muted-foreground hover:text-foreground cursor-pointer"
-              [routerLink]="['/context', context.id]"
-            >
-              <span
-                class="w-1.75 h-1.75 rounded-sm shrink-0"
-                [style.background-color]="context.color"
-              ></span>
-              {{ context.name }}
-            </a>
-          }
         }
       </div>
-    </div>
+    </footer>
   `,
 })
 export class TimelineComponent {
-  readonly legendSkeletonItems = [0, 1, 2];
   private intervalQueries = inject(IntervalQueries);
   private settingsQueries = inject(SettingsQueries);
   private router = inject(Router);
@@ -142,7 +154,7 @@ export class TimelineComponent {
       .intervals.map((interval) => {
         const contextId = interval.contextId ?? '';
         const context = contextsById.get(contextId);
-        const colorKey = context?.id || contextId || interval.id;
+
         const startMinutes = minuteWithinDay(
           interval.start,
           this.selectedDay(),
@@ -173,7 +185,7 @@ export class TimelineComponent {
           startMinutes,
           endMinutes,
           durationMinutes,
-          color: colorHash(colorKey),
+          label: `${context?.name ?? contextId} · ${this.timeZone.formatTime(interval.start)}–${this.timeZone.formatTime(interval.end)}`,
         };
       })
       .filter(
@@ -182,11 +194,28 @@ export class TimelineComponent {
       );
   });
 
-  timelineRangeMode = computed(() =>
+  readonly rangeMode = linkedSignal(() =>
     normalizeTimelineRangeMode(this.settingsQuery.data()?.[timelineRangeSettingKey]),
   );
-  timelineRange = computed(() => resolveTimelineRange(this.intervals(), this.timelineRangeMode()));
-  hourMarks = computed(() => createTimelineMarks(this.timelineRange()));
+  timelineRange = computed(() => resolveTimelineRange(this.intervals(), this.rangeMode()));
+  readonly hourMarks = computed(() => {
+    const marks = createTimelineMarks(this.timelineRange());
+    return marks.filter(({ minute }, index) => {
+      const percent = this.getHourPosition(minute);
+      return index === 0 || index === marks.length - 1 || (percent > 14 && percent < 86);
+    });
+  });
+  readonly rangeLabel = computed(() => {
+    const intervals = this.intervals();
+    if (!intervals.length) return '';
+    const first = intervals.reduce((a, b) => (a.startMinutes < b.startMinutes ? a : b));
+    const last = intervals.reduce((a, b) => (a.endMinutes > b.endMinutes ? a : b));
+    return `${first.from} – ${last.to}`;
+  });
+
+  toggleRange(): void {
+    this.rangeMode.update((mode) => (mode === 'full-day' ? 'intervals' : 'full-day'));
+  }
 
   todayContexts = computed(() => {
     const durationsByContextId = this.intervals().reduce((result, interval) => {
@@ -202,24 +231,20 @@ export class TimelineComponent {
       .map((context) => ({
         id: context.id,
         name: context.name,
-        color: colorHash(context.id),
         durationMinutes: durationsByContextId.get(context.id) ?? 0,
       }))
-      .sort((left, right) => right.durationMinutes - left.durationMinutes);
+      .sort(
+        (left, right) =>
+          right.durationMinutes - left.durationMinutes || left.id.localeCompare(right.id),
+      );
   });
 
-  visibleLegendContexts = computed(() => {
-    const contexts = this.todayContexts();
-    const defaultContexts = contexts.slice(0, 5);
-    const selectedContextId = this.selectedLegendContextId();
-
-    if (!selectedContextId || defaultContexts.some((context) => context.id === selectedContextId)) {
-      return defaultContexts;
-    }
-
-    const selectedContext = contexts.find((context) => context.id === selectedContextId);
-    return selectedContext ? [...defaultContexts, selectedContext] : defaultContexts;
-  });
+  readonly colors = computed(
+    () => new Map(this.todayContexts().map((context, index) => [context.id, chartColor(index)])),
+  );
+  readonly selectedContext = computed(() =>
+    this.todayContexts().find((context) => context.id === this.selectedLegendContextId()),
+  );
 
   private extractDayFromUrl(url: string): string | null {
     const normalizedUrl = url.split('?')[0].split('#')[0];

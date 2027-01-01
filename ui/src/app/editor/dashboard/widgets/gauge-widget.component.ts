@@ -1,3 +1,5 @@
+import { WidgetStatusComponent } from './widget-status.component';
+import { WidgetHeaderComponent } from './widget-header.component';
 import { Component, computed, input } from '@angular/core';
 import { DashboardMetricResult } from '../../../../api/dashboard/dashboard.service';
 import {
@@ -9,26 +11,19 @@ import {
 
 @Component({
   selector: 'ctx-gauge-widget',
+  imports: [WidgetHeaderComponent, WidgetStatusComponent],
   host: { class: 'dashboard-metric-card' },
   template: `
-    <div class="min-w-0">
-      <div class="truncate text-sm font-semibold" [title]="title()">{{ title() }}</div>
-      @if (properties().description) {
-        <p class="mt-1 truncate text-meta text-muted-foreground">{{ properties().description }}</p>
-      }
-      <p class="mt-1 truncate text-meta text-muted-foreground">{{ period() }}</p>
-    </div>
+    <ctx-widget-header
+      type="gauge"
+      [heading]="title()"
+      [description]="properties().description"
+      [period]="period()"
+    />
     @if (error() || result()?.error) {
-      <p class="flex flex-1 items-center text-xs text-destructive" role="status">
-        {{ error() || result()?.error }}
-      </p>
+      <ctx-widget-status state="error" [message]="error() || result()?.error || ''" />
     } @else if (!result()) {
-      <p
-        class="flex flex-1 items-center justify-center text-sm text-muted-foreground"
-        role="status"
-      >
-        Loading…
-      </p>
+      <ctx-widget-status state="loading" />
     } @else {
       <div
         class="dashboard-gauge-chart"
@@ -36,52 +31,61 @@ import {
         [attr.aria-label]="accessibleValue()"
         [attr.data-tone]="tone()"
       >
-        <svg viewBox="0 0 240 140" aria-hidden="true" class="dashboard-gauge-svg">
-          <path
-            d="M 20 120 A 100 100 0 0 1 220 120"
-            pathLength="100"
-            class="dashboard-gauge-track"
-          />
-          @if (progress() > 0) {
-            <path
-              d="M 20 120 A 100 100 0 0 1 220 120"
-              pathLength="100"
-              class="dashboard-gauge-progress"
-              [attr.stroke-dasharray]="progress() + ' 100'"
-            />
+        <div class="dashboard-gauge-ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true" class="size-full -rotate-90">
+            <circle cx="50" cy="50" r="44" class="dashboard-gauge-track" />
+            @if (progress() > 0) {
+              <circle
+                cx="50"
+                cy="50"
+                r="44"
+                pathLength="100"
+                class="dashboard-gauge-progress"
+                [attr.stroke-dasharray]="progress() + ' 100'"
+              />
+            }
+          </svg>
+          @if (properties().showPercentage && percentage() !== null) {
+            <div class="dashboard-gauge-value">
+              <strong class="font-semibold tabular-nums tracking-tight">{{ percentage() }}%</strong>
+              <span class="text-caption text-muted-foreground">
+                of {{ properties().goalMode === 'at_most' ? 'limit' : 'target' }}
+              </span>
+            </div>
           }
-        </svg>
-        <div class="dashboard-gauge-value">
+        </div>
+        <div class="dashboard-gauge-stats">
           @if (properties().showValue || result()?.value === null) {
-            <div
+            <p
               class="dashboard-metric-value"
+              [title]="value()"
               [class.text-muted-foreground]="result()?.value === null"
             >
               {{ value() }}
-            </div>
+            </p>
           }
-          @if (properties().showPercentage && percentage() !== null) {
-            <p class="mt-1 text-meta text-muted-foreground">
-              {{ percentage() }}% of {{ properties().goalMode === 'at_most' ? 'limit' : 'target' }}
+          @if (properties().showTarget && properties().target !== null) {
+            <p class="text-xs text-muted-foreground">
+              {{ properties().goalMode === 'at_most' ? 'Limit' : 'Target' }}
+              <strong class="font-medium tabular-nums text-card-foreground">{{
+                format(properties().target)
+              }}</strong>
+            </p>
+          }
+          @if (goalStatus()) {
+            <p class="flex items-center gap-1.5 text-meta font-medium" role="status">
+              <span class="size-1.5 shrink-0 rounded-full bg-current"></span>
+              <span class="text-card-foreground">{{ goalStatus() }}</span>
             </p>
           }
         </div>
       </div>
-      <div class="flex items-end justify-between gap-2 text-caption text-muted-foreground">
-        <span>{{ format(properties().minimum) }}</span>
-        @if (properties().showTarget && properties().target !== null) {
-          <span class="text-center"
-            >{{ properties().goalMode === 'at_most' ? 'Limit' : 'Target' }}
-            <strong class="font-medium text-foreground">{{
-              format(properties().target)
-            }}</strong></span
-          >
-        }
-        <span>{{ format(properties().maximum) }}</span>
+      <div class="dashboard-widget-footer">
+        <span>Scale</span>
+        <span class="font-medium tabular-nums text-card-foreground"
+          >{{ format(properties().minimum) }} – {{ format(properties().maximum) }}</span
+        >
       </div>
-      @if (goalStatus()) {
-        <p class="text-meta text-muted-foreground" role="status">{{ goalStatus() }}</p>
-      }
       @if (result()?.ignoredIntervals) {
         <p class="text-caption text-warning">Some invalid sessions were excluded.</p>
       }

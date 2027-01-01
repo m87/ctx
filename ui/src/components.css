@@ -29,6 +29,10 @@
            hover:-translate-y-px hover:border-border hover:bg-muted/45 hover:shadow-sm;
   }
 
+  .ui-list-link {
+    @apply absolute inset-0 rounded-xl focus-visible:ring-2 focus-visible:ring-ring;
+  }
+
   .ui-empty-state {
     @apply rounded-xl bg-muted/25 px-4 py-7 text-center text-xs text-muted-foreground;
   }
@@ -90,7 +94,7 @@
   }
 
   .ui-select-trigger-lg {
-    @apply flex min-h-12 w-full items-center justify-between gap-3 rounded-xl
+    @apply flex min-h-12 w-full items-center justify-between gap-3 rounded-lg
            border border-sidebar-border/80 bg-sidebar-accent/35 px-2.5 py-1.5
            text-left shadow-xs outline-none
            transition-[background-color,border-color,box-shadow]
@@ -106,6 +110,11 @@
 
   .ui-panel-search {
     @apply flex h-11 items-center gap-2.5 border-b border-border/70 px-3;
+  }
+
+  .ui-panel-search:has(.ui-panel-search-input:focus) {
+    @apply border-ring bg-muted/40 text-foreground;
+    box-shadow: inset 0 -1px var(--ring);
   }
 
   .ui-panel-list {
@@ -134,6 +143,14 @@
 @layer components {
   .ui-page-title {
     @apply truncate text-2xl font-semibold tracking-tight;
+  }
+
+  .ui-editorial-title {
+    @apply font-sans text-2xl font-semibold tracking-tight @2xl:text-3xl;
+  }
+
+  .ui-card-grid {
+    @apply grid grid-cols-1 gap-4 @lg:grid-cols-2 @2xl:grid-cols-3;
   }
 
   .ui-field {
@@ -166,6 +183,10 @@
 
   .ui-notice-info {
     @apply border-info/30 bg-info/10 text-info;
+  }
+
+  .ui-notice-success {
+    @apply border-success/30 bg-success/10 text-success;
   }
 
   .ui-notice-warning {
@@ -223,6 +244,16 @@
   }
 }
 
+.ui-panel-search .ui-panel-search-input {
+  @apply min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-dense text-popover-foreground
+         shadow-none placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:outline-none;
+}
+
+[data-slot='dialog-content'].ui-dialog-form {
+  @apply max-h-dvh w-screen max-w-full overflow-y-auto bg-card text-card-foreground
+         max-sm:h-dvh max-sm:content-start max-sm:rounded-none sm:max-w-lg sm:rounded-xl;
+}
+
 [data-slot='button'].bg-primary {
   @apply border border-primary/25 bg-primary/10 text-primary shadow-xs;
   @apply hover:border-primary/40 hover:bg-primary/20;
@@ -233,18 +264,40 @@
   @apply hover:bg-accent hover:text-accent-foreground;
 }
 
-[data-slot='button'].bg-destructive {
+[data-slot='button'].bg-destructive,
+[data-slot='button'].bg-destructive\/10 {
   @apply border border-destructive/30 bg-destructive/10 text-destructive shadow-xs;
   @apply hover:border-destructive/45 hover:bg-destructive/20;
 }
 
-button[role='gridcell'][data-selected],
-button[role='gridcell'][data-range-start],
-button[role='gridcell'][data-range-end] {
+button[role='gridcell'][data-selected] {
   @apply border border-primary/55 bg-primary/10 font-semibold text-primary;
 }
 
-button[role='gridcell'][data-selected]:hover,
-button[role='gridcell'][data-selected]:focus-visible {
+button[role='gridcell'][data-selected]:is(:hover, :focus-visible):not(
+    [data-range-start],
+    [data-range-end],
+    [data-range-between]
+  ) {
   @apply border-primary/75 bg-primary/20 text-primary;
+}
+
+td:has(> button[role='gridcell']:is([data-range-start], [data-range-between], [data-range-end])) {
+  background: transparent;
+}
+
+td:has(> button[role='gridcell']:is([data-range-start], [data-range-end]))::after {
+  content: none;
+}
+
+button[role='gridcell']:is([data-range-start], [data-range-between], [data-range-end]) {
+  @apply rounded-none border-x-0 border-y border-primary/45 bg-primary/10 text-primary;
+}
+
+button[role='gridcell'][data-range-start] {
+  @apply rounded-l-md border-l font-semibold;
+}
+
+button[role='gridcell'][data-range-end] {
+  @apply rounded-r-md border-r font-semibold;
 }

@@ -108,7 +108,7 @@ export function barChartSpec(
           barY(rows, {
             x: 'key',
             y: 'value',
-            fill: 'var(--primary)',
+            fill: 'var(--chart-1)',
             maxThickness: MAXIMUM_BAR_THICKNESS * 2,
           }),
           ...(showValues ? [text(withValue, { x: 'key', y: 'value', ...labels, dy: -8 })] : []),
@@ -117,7 +117,7 @@ export function barChartSpec(
           barX(rows, {
             x: 'value',
             y: 'key',
-            fill: 'var(--primary)',
+            fill: 'var(--chart-1)',
             maxThickness: MAXIMUM_BAR_THICKNESS,
           }),
           ...(showValues

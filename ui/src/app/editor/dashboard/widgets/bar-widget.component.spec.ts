@@ -119,6 +119,20 @@ describe('BarWidgetComponent', () => {
     expect(first.style.height).toBe(`${BAR_LABEL_HEIGHT - 8}px`);
   });
 
+  it('lets the reader inspect category names and values outside the chart', () => {
+    const fixture = create();
+    fixture.componentRef.setInput('showTable', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('ctx-chart-frame')).toBeNull();
+    expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(host.querySelector('tbody th')?.textContent?.trim()).toBe('Category 0');
+    expect(host.querySelector('tbody td')?.textContent?.trim()).toBe('2');
+    fixture.componentRef.setInput('showTable', false);
+    fixture.detectChanges();
+    expect(host.querySelector('ctx-chart-frame')).not.toBeNull();
+  });
+
   it('navigates to the project or context when a bar is selected', () => {
     const fixture = create();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

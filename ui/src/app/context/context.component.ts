@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { EditRequest } from '../shared/detail-edit-dialog.component';
+import { Component, computed, inject, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -10,8 +11,9 @@ import {
   lucidePencil,
   lucidePlay,
   lucideTrash2,
-  lucideX,
 } from '@ng-icons/lucide';
+import { BrnTabs, BrnTabsContent, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
+import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { map } from 'rxjs';
@@ -22,6 +24,7 @@ import { ContextMutations } from '../../api/context/context.mutations';
 import { colorHash, durationAsDecimalHours, durationAsH, durationAsM } from '../utils';
 import { Store } from '@ngxs/store';
 import { SelectProject, WorkspaceState } from '../sidebar/workspace.state';
+import { ConfirmActionComponent } from '../shared/confirm-action.component';
 import { NameComponent, NameSaveValue } from '../shared/name.component';
 import { QueryErrorStateComponent } from '../shared/query-error-state.component';
 import { ContextIntervalListComponent } from './context-interval-list.component';
@@ -29,13 +32,19 @@ import { TimeZoneService } from '../shared/time-zone.service';
 import { ProjectQueries } from '../../api/project/project.queries';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { DashboardSlotComponent } from '../dashboard/dashboard-slot.component';
-import { SearchSelectComponent, SearchSelectOption } from '../shared/search-select.component';
+import { ProjectAssignmentDialogComponent } from '../shared/project-assignment-dialog.component';
+import { SearchSelectOption } from '../shared/search-select.component';
 
 const WORKSPACE_ROOT_VALUE = '__workspace_root__';
-type DetailView = 'overview' | 'insights';
 
 @Component({
   imports: [
+    BrnTabs,
+    BrnTabsList,
+    BrnTabsTrigger,
+    BrnTabsContent,
+    HlmBadge,
+    ConfirmActionComponent,
     NameComponent,
     ContextIntervalListComponent,
     NgIcon,
@@ -45,7 +54,7 @@ type DetailView = 'overview' | 'insights';
     RouterLink,
     DashboardSlotComponent,
     HlmSkeletonImports,
-    SearchSelectComponent,
+    ProjectAssignmentDialogComponent,
   ],
   providers: [
     provideIcons({
@@ -57,14 +66,12 @@ type DetailView = 'overview' | 'insights';
       lucidePencil,
       lucidePlay,
       lucideTrash2,
-      lucideX,
     }),
   ],
   selector: 'ctx-context',
   template: `
-    <div
-      class="w-full h-full overflow-y-auto overflow-x-hidden md:overflow-hidden flex flex-col items-start justify-start p-4 md:p-6 gap-5 relative"
-    >
+    <ctx-confirm-action />
+    <div class="ui-pane @container gap-4 overflow-y-auto p-4 md:gap-5 md:p-6">
       @if (showContextError()) {
         <ctx-query-error-state
           class="flex-1 min-h-0"
@@ -83,16 +90,18 @@ type DetailView = 'overview' | 'insights';
               <hlm-skeleton class="h-7 w-52 mb-2"></hlm-skeleton>
               <hlm-skeleton class="h-3 w-80 max-w-full"></hlm-skeleton>
             </div>
-            <div class="flex gap-2 md:pt-5">
+            <div class="flex flex-wrap gap-2 md:pt-5">
               @for (item of actionSkeletonItems; track item) {
                 <hlm-skeleton class="h-9 w-20"></hlm-skeleton>
               }
             </div>
           </div>
           <hlm-skeleton class="h-14 w-full mb-5"></hlm-skeleton>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+          <div class="grid grid-cols-2 @2xl:grid-cols-4 gap-3 mb-5">
             @for (item of statsSkeletonItems; track item) {
-              <div class="rounded-lg border bg-card p-3">
+              <div
+                class="rounded-xl border border-border/70 bg-card p-3 text-card-foreground shadow-xs"
+              >
                 <hlm-skeleton class="h-2.5 w-20 mb-2"></hlm-skeleton>
                 <hlm-skeleton class="h-5 w-14"></hlm-skeleton>
               </div>
@@ -103,11 +112,13 @@ type DetailView = 'overview' | 'insights';
           <hlm-skeleton class="h-16 w-full"></hlm-skeleton>
         </div>
       } @else if (context(); as currentContext) {
-        <div class="w-full flex flex-col md:flex-row justify-between items-start gap-4">
+        <div
+          class="ui-page-header shrink-0 px-0 sm:items-start @max-2xl:flex-col @max-2xl:items-start"
+        >
           <ctx-name
-            class="w-full min-w-0"
+            class="w-full min-w-0 @2xl:flex-1"
             label="Context"
-            accentColor="#d97706"
+            accentColor="var(--primary)"
             [name]="currentContext.name"
             [description]="currentContext.description ?? ''"
             [tags]="currentContext.tags ?? []"
@@ -116,24 +127,20 @@ type DetailView = 'overview' | 'insights';
             [readonly]="currentContext.archived ?? false"
             namePlaceholder="Context name"
             descriptionPlaceholder="What this context is for"
-            tagsPlaceholder="Comma separated"
             [savePending]="updateContextMutation.isPending()"
             (save)="saveContextName($event)"
           ></ctx-name>
 
-          <div class="flex items-center gap-2 w-full md:w-auto flex-nowrap md:pt-5">
+          <div class="flex flex-wrap items-center gap-2 @2xl:pt-5">
             @if (currentContext.archived) {
-              <span
-                class="h-9 inline-flex items-center rounded-md border px-3 text-xs text-muted-foreground"
-              >
-                Archived
-              </span>
+              <span hlmBadge variant="outline" class="text-muted-foreground"> Archived </span>
             }
             @if (currentContext.archived) {
               <button
                 hlmBtn
                 variant="outline"
-                class="h-9 px-3 text-xs bg-info/15 text-info"
+                size="sm"
+                class="bg-info/15 text-info"
                 [disabled]="restoreContextMutation.isPending()"
                 (click)="restoreContext()"
               >
@@ -144,7 +151,7 @@ type DetailView = 'overview' | 'insights';
               <button
                 hlmBtn
                 variant="outline"
-                class="h-9 px-3 text-xs"
+                size="sm"
                 [disabled]="archiveContextMutation.isPending()"
                 (click)="archiveContext()"
               >
@@ -155,7 +162,9 @@ type DetailView = 'overview' | 'insights';
             <button
               hlmBtn
               variant="destructive"
-              class="size-9 p-0 text-xs"
+              size="icon-sm"
+              aria-label="Delete context"
+              title="Delete context"
               [disabled]="deleteContextMutation.isPending()"
               (click)="deleteContext()"
             >
@@ -165,7 +174,8 @@ type DetailView = 'overview' | 'insights';
               <button
                 hlmBtn
                 variant="outline"
-                class="h-9 px-3 text-xs bg-warning/15 text-warning"
+                size="sm"
+                class="bg-warning/15 text-warning"
                 [disabled]="contextOperationPending()"
                 [attr.aria-busy]="contextOperationPending()"
                 (click)="pauseContext()"
@@ -184,8 +194,7 @@ type DetailView = 'overview' | 'insights';
             } @else {
               <button
                 hlmBtn
-                variant="outline"
-                class="h-9 px-3 text-xs bg-info/15 text-info"
+                size="sm"
                 [disabled]="currentContext.archived || contextOperationPending()"
                 [attr.aria-busy]="contextOperationPending()"
                 (click)="startContext()"
@@ -195,264 +204,161 @@ type DetailView = 'overview' | 'insights';
                     class="size-3.5 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
                     aria-hidden="true"
                   ></span>
-                  <span class="font-semibold text-info">Starting...</span>
+                  <span class="font-semibold">Starting...</span>
                 } @else {
                   <ng-icon name="lucidePlay"></ng-icon>
-                  <span class="font-semibold text-info">Start</span>
+                  <span class="font-semibold">Start</span>
                 }
               </button>
             }
           </div>
         </div>
 
-        <div class="ui-tablist shrink-0" role="tablist" aria-label="Context view">
-          <button
-            type="button"
-            id="context-overview-tab"
-            class="ui-tab"
-            role="tab"
-            aria-controls="context-view-panel"
-            [attr.aria-selected]="detailView() === 'overview'"
-            (click)="detailView.set('overview')"
+        <div brnTabs="overview" #tabs="brnTabs" class="flex w-full flex-col gap-4">
+          <div class="ui-tablist" brnTabsList aria-label="Context view">
+            <button brnTabsTrigger="overview" class="ui-tab">Overview</button>
+            <button brnTabsTrigger="insights" class="ui-tab">Insights</button>
+          </div>
+          <div
+            brnTabsContent="overview"
+            class="flex w-full flex-col gap-4 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            Overview
-          </button>
-          <button
-            type="button"
-            id="context-insights-tab"
-            class="ui-tab"
-            role="tab"
-            aria-controls="context-view-panel"
-            [attr.aria-selected]="detailView() === 'insights'"
-            (click)="detailView.set('insights')"
-          >
-            Insights
-          </button>
-        </div>
-
-        <div
-          id="context-view-panel"
-          class="w-full flex-1 min-h-0 flex flex-col gap-5"
-          role="tabpanel"
-          [attr.aria-labelledby]="
-            detailView() === 'overview' ? 'context-overview-tab' : 'context-insights-tab'
-          "
-        >
-          @if (detailView() === 'overview') {
-            @if (currentContext.project; as project) {
-              <div
-                class="w-full flex items-center gap-3 rounded-lg border bg-card p-3 cursor-pointer hover:bg-muted/30 transition-colors"
-                [routerLink]="['/project', project.id]"
-                role="link"
-                tabindex="0"
-                (click)="selectProject(project.id)"
-              >
-                <ctx-name
-                  class="min-w-0 flex-1"
-                  label="Project"
-                  [name]="project.name"
-                  [showDescription]="false"
-                  [readonly]="true"
-                  [compact]="true"
-                  [accentColor]="projectColor(project.id)"
-                ></ctx-name>
+            @if (tabs.activeTab() === 'overview') {
+              @if (currentContext.project; as project) {
+                <div class="tracking-list">
+                  <div class="tracking-row tracking-detail">
+                    <a
+                      class="tracking-link"
+                      [routerLink]="['/project', project.id]"
+                      [attr.aria-label]="project.name"
+                      (click)="selectProject(project.id)"
+                    ></a>
+                    <span class="tracking-symbol"><ng-icon name="lucideFolder" /></span>
+                    <ctx-name
+                      class="min-w-0 flex-1"
+                      label="Project"
+                      [name]="project.name"
+                      [showDescription]="false"
+                      [readonly]="true"
+                      [compact]="true"
+                    ></ctx-name>
+                    <button
+                      type="button"
+                      hlmBtn
+                      variant="outline"
+                      size="icon-sm"
+                      class="relative"
+                      aria-label="Change project"
+                      title="Change project"
+                      aria-haspopup="dialog"
+                      (click)="assignment.open()"
+                    >
+                      <ng-icon name="lucidePencil"></ng-icon>
+                    </button>
+                    <ng-icon
+                      name="lucideChevronRight"
+                      class="text-sm shrink-0 text-muted-foreground/70"
+                    ></ng-icon>
+                  </div>
+                </div>
+              } @else {
                 <button
                   type="button"
-                  class="size-8 shrink-0 rounded-md border text-muted-foreground hover:text-foreground hover:bg-muted/60 flex items-center justify-center"
-                  aria-label="Change project"
-                  title="Change project"
-                  (click)="startProjectAssignmentEdit($event)"
+                  class="ui-add-slot w-fit px-3"
+                  aria-haspopup="dialog"
+                  (click)="assignment.open()"
                 >
-                  <ng-icon name="lucidePencil"></ng-icon>
+                  <ng-icon name="lucideFolder"></ng-icon>
+                  <span>Assign to project</span>
                 </button>
-                <ng-icon
-                  name="lucideChevronRight"
-                  class="text-sm shrink-0 text-muted-foreground/70"
-                ></ng-icon>
-              </div>
-            } @else {
-              <button
-                type="button"
-                class="ui-add-slot h-9 w-auto px-3"
-                (click)="startProjectAssignmentEdit($event)"
-              >
-                <ng-icon name="lucideFolder"></ng-icon>
-                <span>Assign to project</span>
-              </button>
-            }
+              }
 
-            @if (showContextStatsError()) {
-              <ctx-query-error-state
-                class="w-full min-h-40"
-                [error]="contextStatsQuery.error()"
-                [paused]="contextStatsQuery.isPaused()"
-                resourceName="context statistics"
-                [retrying]="contextStatsQuery.isFetching()"
-                (retry)="retryContextStats()"
-              ></ctx-query-error-state>
-            } @else if (contextStatsQuery.isLoading()) {
-              <div class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full" role="status">
-                <span class="sr-only">Loading context statistics</span>
-                @for (item of statsSkeletonItems; track item) {
-                  <div class="rounded-lg border bg-card p-3">
-                    <hlm-skeleton class="h-2.5 w-20 mb-2"></hlm-skeleton>
-                    <hlm-skeleton class="h-5 w-14"></hlm-skeleton>
-                  </div>
-                }
-              </div>
-            } @else {
-              <div class="flex w-full">
-                <div class="w-full flex items-center justify-center gap-4">
-                  <div hlmCard class="w-full p-3 rounded-lg border">
-                    <h3
-                      class="text-meta uppercase tracking-label text-muted-foreground font-semibold"
-                      hlmCardTitle
+              @if (showContextStatsError()) {
+                <ctx-query-error-state
+                  class="w-full min-h-40"
+                  [error]="contextStatsQuery.error()"
+                  [paused]="contextStatsQuery.isPaused()"
+                  resourceName="context statistics"
+                  [retrying]="contextStatsQuery.isFetching()"
+                  (retry)="retryContextStats()"
+                ></ctx-query-error-state>
+              } @else if (contextStatsQuery.isLoading()) {
+                <div class="grid grid-cols-2 @2xl:grid-cols-4 gap-3 w-full" role="status">
+                  <span class="sr-only">Loading context statistics</span>
+                  @for (item of statsSkeletonItems; track item) {
+                    <div
+                      class="rounded-xl border border-border/70 bg-card p-3 text-card-foreground shadow-xs"
                     >
-                      Total time
-                    </h3>
-                    <div class="text-lg font-semibold">
+                      <hlm-skeleton class="h-2.5 w-20 mb-2"></hlm-skeleton>
+                      <hlm-skeleton class="h-5 w-14"></hlm-skeleton>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <div class="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+                  <div hlmCard class="min-w-0 gap-1 border-border/70 p-3 shadow-xs">
+                    <h3 class="ui-section-label" hlmCardTitle>Total time</h3>
+                    <div class="text-lg font-semibold tracking-tight tabular-nums">
                       {{ parseDuration(contextStats()?.totalDuration) }}
                     </div>
-                    <div class="text-caption text-muted-foreground">{{ totalTimeDecimal() }}</div>
+                    <div class="text-meta tabular-nums text-muted-foreground">
+                      {{ totalTimeDecimal() }}
+                    </div>
                   </div>
-                  <div hlmCard class="w-full p-3 rounded-lg border">
-                    <h3
-                      class="text-meta uppercase tracking-label text-muted-foreground font-semibold"
-                      hlmCardTitle
-                    >
-                      Today
-                    </h3>
-                    <div class="text-lg font-semibold">
+                  <div hlmCard class="min-w-0 gap-1 border-border/70 p-3 shadow-xs">
+                    <h3 class="ui-section-label" hlmCardTitle>Today</h3>
+                    <div class="text-lg font-semibold tracking-tight tabular-nums">
                       {{ parseDuration(contextStats()?.duration) }}
                     </div>
-                    <div class="text-caption text-muted-foreground">{{ todayDecimal() }}</div>
+                    <div class="text-meta tabular-nums text-muted-foreground">
+                      {{ todayDecimal() }}
+                    </div>
                   </div>
-                  <div hlmCard class="w-full p-3 rounded-lg border">
-                    <h3
-                      class="text-meta uppercase tracking-label text-muted-foreground font-semibold"
-                      hlmCardTitle
-                    >
-                      Sessions
-                    </h3>
-                    <div class="text-lg font-semibold">
+                  <div hlmCard class="min-w-0 gap-1 border-border/70 p-3 shadow-xs">
+                    <h3 class="ui-section-label" hlmCardTitle>Sessions</h3>
+                    <div class="text-lg font-semibold tracking-tight tabular-nums">
                       {{ contextStats()?.totalSessions }}
                     </div>
                   </div>
-                  <div hlmCard class="w-full p-3 rounded-lg border">
-                    <h3
-                      class="text-meta uppercase tracking-label text-muted-foreground font-semibold"
-                      hlmCardTitle
-                    >
-                      Today sessions
-                    </h3>
-                    <div class="text-lg font-semibold">
+                  <div hlmCard class="min-w-0 gap-1 border-border/70 p-3 shadow-xs">
+                    <h3 class="ui-section-label" hlmCardTitle>Today's sessions</h3>
+                    <div class="text-lg font-semibold tracking-tight tabular-nums">
                       {{ contextStats()?.sessions }}
                     </div>
                   </div>
                 </div>
-              </div>
+              }
+              <ctx-context-interval-list
+                [contextId]="contextId()"
+                [activeWorkspaceId]="activeWorkspaceId()"
+                [contexts]="contexts()"
+                [readonly]="currentContext.archived ?? false"
+              ></ctx-context-interval-list>
             }
-            <ctx-context-interval-list
-              [contextId]="contextId()"
-              [activeWorkspaceId]="activeWorkspaceId()"
-              [contexts]="contexts()"
-              [readonly]="currentContext.archived ?? false"
-            ></ctx-context-interval-list>
-          } @else {
-            <ctx-dashboard-slot
-              [workspaceId]="currentContext.workspaceId"
-              type="context"
-              [scope]="{ contextId: currentContext.id }"
-            />
-          }
+          </div>
+          <div
+            brnTabsContent="insights"
+            class="w-full rounded-lg focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            @if (tabs.activeTab() === 'insights') {
+              <ctx-dashboard-slot
+                [workspaceId]="currentContext.workspaceId"
+                type="context"
+                [scope]="{ contextId: currentContext.id }"
+              />
+            }
+          </div>
         </div>
 
-        @if (editingProjectAssignment()) {
-          <div
-            class="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center"
-            (click)="closeProjectAssignmentDialog()"
-          >
-            <div class="absolute inset-0 bg-background/65 backdrop-blur-sm"></div>
-            <section
-              class="relative max-h-[92dvh] w-full overflow-hidden rounded-t-3xl border border-border/80 bg-popover text-popover-foreground shadow-2xl sm:w-[min(92vw,30rem)] sm:rounded-2xl"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="project-assignment-dialog-title"
-              (click)="$event.stopPropagation()"
-            >
-              <header class="flex items-start gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
-                <div
-                  class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
-                >
-                  <ng-icon name="lucideFolder" class="text-lg"></ng-icon>
-                </div>
-                <div class="min-w-0 flex-1 pt-0.5">
-                  <h2
-                    id="project-assignment-dialog-title"
-                    class="text-base font-semibold tracking-tight"
-                  >
-                    Assign to project
-                  </h2>
-                  <p class="mt-0.5 truncate text-xs leading-5 text-muted-foreground">
-                    Choose a project for {{ currentContext.name }}.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  class="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  aria-label="Close project assignment dialog"
-                  [disabled]="updateContextMutation.isPending()"
-                  (click)="closeProjectAssignmentDialog()"
-                >
-                  <ng-icon name="lucideX" class="text-base"></ng-icon>
-                </button>
-              </header>
-
-              <div class="px-5 py-5 sm:px-6">
-                <label
-                  for="context-project-search"
-                  class="mb-2 block text-xs font-medium text-foreground"
-                >
-                  Project
-                </label>
-                <ctx-search-select
-                  inputId="context-project-search"
-                  ariaLabel="Project"
-                  searchPlaceholder="Search projects…"
-                  emptyText="No matching projects"
-                  [options]="projectSelectOptions()"
-                  [value]="projectAssignmentTargetId()"
-                  [disabled]="updateContextMutation.isPending()"
-                  (selectionChange)="projectAssignmentTargetId.set($event)"
-                ></ctx-search-select>
-              </div>
-
-              <footer
-                class="flex flex-col-reverse gap-2 border-t border-border/70 bg-muted/20 px-5 py-4 sm:flex-row sm:justify-end sm:px-6"
-              >
-                <button
-                  hlmBtn
-                  variant="ghost"
-                  class="h-10 px-4 text-xs"
-                  [disabled]="updateContextMutation.isPending()"
-                  (click)="closeProjectAssignmentDialog()"
-                >
-                  Cancel
-                </button>
-                <button
-                  hlmBtn
-                  variant="outline"
-                  class="h-10 px-5 text-xs shadow-sm"
-                  [disabled]="!projectAssignmentChanged() || updateContextMutation.isPending()"
-                  (click)="confirmProjectAssignment()"
-                >
-                  <ng-icon name="lucideFolder"></ng-icon>
-                  {{ updateContextMutation.isPending() ? 'Saving…' : 'Save assignment' }}
-                </button>
-              </footer>
-            </section>
-          </div>
-        }
+        <ctx-project-assignment-dialog
+          #assignment
+          title="Assign to project"
+          [subject]="currentContext.name"
+          inputId="context-project-search"
+          [options]="projectSelectOptions()"
+          [current]="currentContext.project?.id ?? workspaceRootValue"
+          (save)="assignContextToProject($event)"
+        />
       }
     </div>
   `,
@@ -469,7 +375,7 @@ type DetailView = 'overview' | 'insights';
 export class ContextComponent {
   readonly actionSkeletonItems = [0, 1, 2];
   readonly statsSkeletonItems = [0, 1, 2, 3];
-  readonly detailView = signal<DetailView>('overview');
+  private readonly confirm = viewChild.required(ConfirmActionComponent);
   private contextQueries = inject(ContextQueries);
   private contextMutations = inject(ContextMutations);
   private router = inject(Router);
@@ -512,13 +418,7 @@ export class ContextComponent {
       color: colorHash(project.id),
     })),
   ]);
-  readonly editingProjectAssignment = signal(false);
   readonly workspaceRootValue = WORKSPACE_ROOT_VALUE;
-  readonly projectAssignmentTargetId = signal(WORKSPACE_ROOT_VALUE);
-  readonly projectAssignmentChanged = computed(
-    () =>
-      this.projectAssignmentTargetId() !== (this.context()?.project?.id ?? WORKSPACE_ROOT_VALUE),
-  );
   isActiveContext = computed(() => this.activeContextQuery.data()?.id === this.contextId());
   readonly contextOperationPending = computed(
     () => this.switchContextMutation.isPending() || this.freeContextMutation.isPending(),
@@ -586,14 +486,17 @@ export class ContextComponent {
     this.freeContextMutation.mutate();
   }
 
-  deleteContext() {
+  async deleteContext(): Promise<void> {
     const context = this.context();
 
     if (!context?.id) {
       return;
     }
 
-    if (!window.confirm(`Delete context "${context.name}"?`)) {
+    if (
+      !(await this.confirm().ask(`Delete context "${context.name}"?`, 'Delete')) ||
+      this.context()?.id !== context.id
+    ) {
       return;
     }
 
@@ -604,29 +507,36 @@ export class ContextComponent {
     });
   }
 
-  saveContextName(value: NameSaveValue): void {
+  saveContextName({ value, ...callbacks }: EditRequest<NameSaveValue>): void {
     const context = this.context();
     if (!context || context.archived) {
+      callbacks.onError();
       return;
     }
 
-    this.updateContextMutation.mutate({
-      id: context.id,
-      context: {
-        ...context,
-        name: value.name,
-        description: value.description,
-        tags: value.tags ?? [],
+    this.updateContextMutation.mutate(
+      {
+        id: context.id,
+        context: {
+          ...context,
+          name: value.name,
+          description: value.description,
+          tags: value.tags ?? [],
+        },
       },
-    });
+      callbacks,
+    );
   }
 
-  archiveContext(): void {
+  async archiveContext(): Promise<void> {
     const context = this.context();
     if (!context || context.archived) {
       return;
     }
-    if (!window.confirm(`Archive context "${context.name}"?`)) {
+    if (
+      !(await this.confirm().ask(`Archive context "${context.name}"?`, 'Archive')) ||
+      this.context()?.id !== context.id
+    ) {
       return;
     }
 
@@ -642,34 +552,13 @@ export class ContextComponent {
     this.restoreContextMutation.mutate(context.id);
   }
 
-  startProjectAssignmentEdit(event: MouseEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.projectAssignmentTargetId.set(this.context()?.project?.id ?? WORKSPACE_ROOT_VALUE);
-    this.editingProjectAssignment.set(true);
-  }
-
-  closeProjectAssignmentDialog(): void {
-    this.editingProjectAssignment.set(false);
-    this.projectAssignmentTargetId.set(WORKSPACE_ROOT_VALUE);
-  }
-
-  confirmProjectAssignment(): void {
-    if (!this.projectAssignmentChanged() || this.updateContextMutation.isPending()) {
-      return;
-    }
-
-    this.assignContextToProject(this.projectAssignmentTargetId());
-  }
-
-  assignContextToProject(selectedValue: string): void {
+  assignContextToProject({ value, ...callbacks }: EditRequest<string>): void {
     const context = this.context();
-    if (!context) {
+    const project = this.availableProjects().find((candidate) => candidate.id === value);
+    if (!context || (value !== WORKSPACE_ROOT_VALUE && !project)) {
+      callbacks.onError();
       return;
     }
-
-    const projectId = selectedValue === WORKSPACE_ROOT_VALUE ? '' : selectedValue;
-    const project = this.availableProjects().find((candidate) => candidate.id === projectId);
     this.updateContextMutation.mutate(
       {
         id: context.id,
@@ -678,18 +567,12 @@ export class ContextComponent {
           project: project ? { id: project.id, name: project.name } : undefined,
         },
       },
-      {
-        onSuccess: () => this.closeProjectAssignmentDialog(),
-      },
+      callbacks,
     );
   }
 
   selectProject(projectId: string): void {
     this.store.dispatch(new SelectProject(projectId));
-  }
-
-  projectColor(projectId: string): string {
-    return colorHash(projectId);
   }
 
   parseDuration(duration: number | undefined): string {

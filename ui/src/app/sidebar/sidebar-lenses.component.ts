@@ -24,7 +24,7 @@ import { WorkspaceState } from './workspace.state';
       <section aria-labelledby="lenses-title">
         <button
           type="button"
-          class="sticky top-0 z-10 flex min-w-0 w-full items-center justify-between gap-2 bg-sidebar px-4 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sidebar-collapsed:justify-center sidebar-collapsed:px-2"
+          class="sticky top-0 z-10 flex min-w-0 w-full items-center justify-between gap-2 bg-sidebar px-2.5 py-2 text-meta font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sidebar-collapsed:justify-center sidebar-collapsed:px-2"
           [attr.aria-expanded]="expanded()"
           aria-controls="lenses-list"
           (click)="expanded.set(!expanded())"
@@ -59,7 +59,7 @@ import { WorkspaceState } from './workspace.state';
               @for (dashboard of dashboards(); track dashboard.id) {
                 <a
                   [routerLink]="['/dashboard', dashboard.id]"
-                  routerLinkActive="bg-muted text-foreground"
+                  routerLinkActive="bg-sidebar-accent text-sidebar-accent-foreground"
                   class="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-dense font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   [title]="dashboard.name"
                   (click)="sidebar.closeMobile()"

@@ -2,10 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideStore } from '@ngxs/store';
+import { provideStore, Store } from '@ngxs/store';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
 import { createWidget } from './dashboard/dashboard-definition';
-import { WorkspaceState } from '../sidebar/workspace.state';
+import { SelectWorkspace, WorkspaceState } from '../sidebar/workspace.state';
 import {
   EditorComponent,
   DASHBOARD_COLUMN_COUNT,
@@ -165,6 +165,95 @@ describe('editor helpers', () => {
         project: { id: 'project-1', name: 'Ctx' },
       }),
     ]);
+  });
+});
+
+describe('EditorComponent dashboard creation', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the form after an error, then closes it and edits the created dashboard', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideStore([WorkspaceState]),
+        provideRouter([]),
+        provideTanStackQuery(new QueryClient()),
+      ],
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(Store).dispatch(new SelectWorkspace('ws'));
+    fixture.detectChanges();
+    const previous = {
+      id: 'previous',
+      name: 'Existing',
+      workspaceId: 'ws',
+      type: 'custom',
+      active: true,
+      definition: { version: 1, widgets: [] },
+    };
+    await vi.waitFor(() => {
+      http.expectOne({ method: 'GET', url: '/api/dashboard/?workspaceId=ws' }).flush([previous]);
+    });
+    component.openCreateDashboardDialog();
+    fixture.detectChanges();
+    const name = document.querySelector<HTMLInputElement>('#dashboard-name')!;
+    name.value = 'Focus';
+    name.dispatchEvent(new Event('input'));
+    component.saveDashboard();
+    const createRequest = () => http.expectOne({ method: 'POST', url: '/api/dashboard/' });
+    const failed = await vi.waitFor(createRequest);
+    fixture.detectChanges();
+    expect(name.disabled).toBe(true);
+    failed.flush(
+      { code: 'INVALID_DASHBOARD', description: 'Name already taken' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.querySelector('#dashboard-form [role=alert]')?.textContent).toContain(
+        'Name already taken',
+      );
+    });
+    expect(name.value).toBe('Focus');
+    name.value = 'Focus 2';
+    name.dispatchEvent(new Event('input'));
+    component.saveDashboard();
+    const request = await vi.waitFor(createRequest);
+    fixture.detectChanges();
+    expect(name.disabled).toBe(true);
+    const dashboard = { ...request.request.body, id: 'created', active: true };
+    request.flush(dashboard);
+    await vi.waitFor(() => {
+      http
+        .expectOne({ method: 'GET', url: '/api/dashboard/?workspaceId=ws' })
+        .flush([previous, dashboard]);
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.querySelector('#dashboard-name')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.dashboard-grid-editing')).not.toBeNull();
+    });
+    expect(component.activeDashboardId()).toBe('created');
+    expect(component.dashboardDraft()?.name).toBe('Focus 2');
+    component.cancelDashboardEditing();
+    component.openCreateDashboardDialog();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.querySelector<HTMLInputElement>('#dashboard-name')?.value).toBe('');
+    expect(component.dashboardDraft()).toBeNull();
   });
 });
 

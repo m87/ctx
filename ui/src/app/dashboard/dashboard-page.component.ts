@@ -24,9 +24,9 @@ import { DashboardViewComponent } from './dashboard-view.component';
     RouterLink,
   ],
   providers: [provideIcons({ lucidePencil })],
-  host: { class: 'block h-full min-h-0 w-full min-w-0 max-w-[1000px]' },
+  host: { class: 'block h-full min-h-0 w-full min-w-0 max-w-7xl' },
   template: `
-    <div class="flex h-full min-h-0 w-full flex-col overflow-hidden p-4 md:p-6">
+    <div class="ui-pane overflow-hidden p-3.5 md:p-7">
       @if (dashboardQuery.isLoading()) {
         <div class="flex flex-col gap-4" role="status" aria-label="Loading dashboard">
           <hlm-skeleton class="h-6 w-48"></hlm-skeleton>
@@ -42,7 +42,7 @@ import { DashboardViewComponent } from './dashboard-view.component';
           (retry)="dashboardQuery.refetch()"
         ></ctx-query-error-state>
       } @else if (dashboardQuery.data(); as dashboard) {
-        <div class="mb-5 flex shrink-0 items-start justify-between gap-4">
+        <div class="ui-page-header mb-4.5 flex-row items-start justify-between px-0 sm:items-start">
           <ctx-name
             class="w-0 min-w-0 flex-1"
             label="Lens"
@@ -63,8 +63,8 @@ import { DashboardViewComponent } from './dashboard-view.component';
             <ng-icon name="lucidePencil"></ng-icon>
           </a>
         </div>
-        <div class="-mx-2.5 min-h-0 flex-1 overflow-auto bg-muted dark:bg-background">
-          <ctx-dashboard-view class="px-0 sm:px-0" [dashboard]="dashboard"></ctx-dashboard-view>
+        <div class="ui-pane-body -mx-2.5 px-2.5 py-0">
+          <ctx-dashboard-view [dashboard]="dashboard" />
         </div>
       }
     </div>

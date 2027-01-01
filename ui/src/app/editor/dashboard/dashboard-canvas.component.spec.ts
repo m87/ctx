@@ -23,6 +23,29 @@ describe('DashboardCanvasComponent dragging', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(['Enter', ' '])('selects a widget with %s from the keyboard', async (key) => {
+    const fixture = await createFixture();
+    const selected = vi.fn();
+    fixture.componentInstance.widgetSelected.subscribe(selected);
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key });
+    fixture.nativeElement.querySelector('.dashboard-widget-editable').dispatchEvent(event);
+    expect(selected).toHaveBeenCalledWith('one');
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('keeps the selection target separate from the widget controls during editing', async () => {
+    const fixture = await createFixture();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host.querySelector('.dashboard-widget-editable ctx-dashboard-widget[inert]'),
+    ).not.toBeNull();
+    expect(host.querySelector('ctx-text-widget ctx-widget-header')).not.toBeNull();
+    fixture.componentRef.setInput('editing', false);
+    fixture.detectChanges();
+    expect(host.querySelector('ctx-dashboard-widget[inert]')).toBeNull();
+    expect(host.querySelector('ctx-text-widget ctx-widget-header')).toBeNull();
+  });
+
   it('renders plain text without editor controls outside edit mode', async () => {
     const widget: TextWidgetDefinition = {
       id: 'note',

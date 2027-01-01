@@ -1,3 +1,12 @@
+import { WidgetPropertiesSwitchComponent } from './widget-properties-switch.component';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucidePlus,
+  lucideX,
+  lucideListFilter,
+  lucideChevronDown,
+  lucideCode,
+} from '@ng-icons/lucide';
 import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -30,7 +39,12 @@ type MetricProperties = MetricWidget['properties'];
 
 @Component({
   selector: 'ctx-metric-widget-properties',
+  providers: [
+    provideIcons({ lucidePlus, lucideX, lucideListFilter, lucideChevronDown, lucideCode }),
+  ],
   imports: [
+    WidgetPropertiesSwitchComponent,
+    NgIcon,
     HlmButtonImports,
     HlmInputImports,
     HlmLabelImports,
@@ -38,16 +52,18 @@ type MetricProperties = MetricWidget['properties'];
     SearchDropdownSelectComponent,
     RadarWidgetPropertiesComponent,
   ],
-  host: { class: 'block min-h-0 overflow-y-auto' },
+  host: { class: 'block min-w-0' },
   template: `
-    <fieldset class="flex min-w-0 flex-col gap-4 p-3" [disabled]="disabled()">
+    <fieldset class="flex min-w-0 flex-col gap-3.5 p-3.5" [disabled]="disabled()">
       <legend class="sr-only">{{ gauge() ? 'Gauge' : radar() ? 'Radar' : 'KPI' }} settings</legend>
       @for (field of textFields; track field.key) {
-        <div class="ui-field">
-          <label hlmLabel [for]="fieldId(field.key)">{{ field.label }}</label>
+        <div class="ui-field min-w-0 gap-1.5">
+          <label hlmLabel class="text-xs font-medium" [for]="fieldId(field.key)">{{
+            field.label
+          }}</label>
           <input
             hlmInput
-            class="dashboard-field-control h-9"
+            class="dashboard-field-control h-9 text-dense"
             [id]="fieldId(field.key)"
             [value]="widget().properties[field.key]"
             [placeholder]="field.key === 'title' ? metric().label : 'Optional description'"
@@ -56,25 +72,27 @@ type MetricProperties = MetricWidget['properties'];
           />
         </div>
       }
-      <section class="flex flex-col gap-3 border-t border-border/65 pt-4">
+      <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
         <h4 class="ui-section-label">Data</h4>
-        <div class="ui-field">
-          <label hlmLabel [for]="fieldId('metric')">Metric</label>
+        <div class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2">
+          <label hlmLabel class="text-xs font-medium" [for]="fieldId('metric')">Metric</label>
           <select
-            class="ui-select-trigger w-full"
+            class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
             [id]="fieldId('metric')"
             [value]="widget().properties.metric"
             (change)="setMetric($event)"
           >
             @for (metric of metrics; track metric.id) {
-              <option [value]="metric.id">{{ metric.label }}</option>
+              <option [value]="metric.id" [selected]="metric.id === widget().properties.metric">
+                {{ metric.label }}
+              </option>
             }
           </select>
         </div>
-        <div class="ui-field">
-          <label hlmLabel [for]="fieldId('period')">Period</label>
+        <div class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2">
+          <label hlmLabel class="text-xs font-medium" [for]="fieldId('period')">Period</label>
           <select
-            class="ui-select-trigger w-full"
+            class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
             [id]="fieldId('period')"
             [value]="widget().properties.period"
             [disabled]="disabled() || daily()"
@@ -82,23 +100,27 @@ type MetricProperties = MetricWidget['properties'];
           >
             <option value="inherit">Dashboard period</option>
             @for (period of periods; track period.id) {
-              <option [value]="period.id">{{ period.label }}</option>
+              <option [value]="period.id" [selected]="period.id === widget().properties.period">
+                {{ period.label }}
+              </option>
             }
             <option value="custom">Custom dates</option>
           </select>
           @if (daily()) {
-            <p class="text-xs text-muted-foreground">
+            <p class="col-span-full text-xs text-muted-foreground">
               Daily Insights always uses the selected summary date.
             </p>
           }
         </div>
         @if (widget().properties.period === 'custom') {
           @for (field of dateFields; track field.key) {
-            <div class="ui-field">
-              <label hlmLabel [for]="fieldId(field.key)">{{ field.label }}</label>
+            <div class="ui-field min-w-0 gap-1.5">
+              <label hlmLabel class="text-xs font-medium" [for]="fieldId(field.key)">{{
+                field.label
+              }}</label>
               <input
                 hlmInput
-                class="dashboard-field-control h-9"
+                class="dashboard-field-control h-9 text-dense"
                 type="date"
                 [id]="fieldId(field.key)"
                 [value]="widget().properties[field.key]"
@@ -107,24 +129,28 @@ type MetricProperties = MetricWidget['properties'];
             </div>
           }
         }
-        <label hlmLabel class="flex items-center gap-2">
-          <input
-            type="checkbox"
-            class="size-4 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
-            [checked]="widget().properties.includeRunning"
-            (change)="setBoolean('includeRunning', $event)"
-          />
-          Include running sessions
-        </label>
+        <ctx-widget-properties-switch
+          label="Include running sessions"
+          [disabled]="disabled()"
+          [checked]="widget().properties.includeRunning"
+          (checkedChange)="setBoolean('includeRunning', $event)"
+        />
         <details>
           <summary
-            class="cursor-pointer rounded-md text-xs text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            class="flex list-none items-center gap-2 cursor-pointer rounded-lg border border-border/70 bg-muted/40 px-2.5 py-2 text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Filters
+            <ng-icon name="lucideListFilter" class="text-sm text-muted-foreground" />Filters
+            @if (filterCount()) {
+              <span class="text-meta text-muted-foreground">({{ filterCount() }})</span>
+            }
+            <ng-icon
+              name="lucideChevronDown"
+              class="ml-auto text-sm text-muted-foreground transition-transform in-open:rotate-180"
+            />
           </summary>
           <div class="mt-3 flex flex-col gap-3">
-            <div class="ui-field">
-              <label hlmLabel [for]="fieldId('project')">Project</label>
+            <div class="ui-field min-w-0 gap-1.5">
+              <label hlmLabel class="text-xs font-medium" [for]="fieldId('project')">Project</label>
               <ctx-search-dropdown-select
                 [inputId]="fieldId('project')"
                 ariaLabel="Metric project"
@@ -135,8 +161,8 @@ type MetricProperties = MetricWidget['properties'];
                 (selectionChange)="update({ projectId: $event })"
               />
             </div>
-            <div class="ui-field">
-              <label hlmLabel [for]="fieldId('context')">Context</label>
+            <div class="ui-field min-w-0 gap-1.5">
+              <label hlmLabel class="text-xs font-medium" [for]="fieldId('context')">Context</label>
               <ctx-search-dropdown-select
                 [inputId]="fieldId('context')"
                 ariaLabel="Metric context"
@@ -147,8 +173,8 @@ type MetricProperties = MetricWidget['properties'];
                 (selectionChange)="update({ contextId: $event })"
               />
             </div>
-            <div class="ui-field">
-              <label hlmLabel [for]="fieldId('tag')">Tag</label>
+            <div class="ui-field min-w-0 gap-1.5">
+              <label hlmLabel class="text-xs font-medium" [for]="fieldId('tag')">Tag</label>
               <ctx-search-dropdown-select
                 [inputId]="fieldId('tag')"
                 ariaLabel="Metric tag"
@@ -159,10 +185,12 @@ type MetricProperties = MetricWidget['properties'];
                 (selectionChange)="update({ tag: $event })"
               />
             </div>
-            <div class="ui-field">
-              <label hlmLabel [for]="fieldId('archived')">Archived contexts</label>
+            <div class="ui-field min-w-0 gap-1.5">
+              <label hlmLabel class="text-xs font-medium" [for]="fieldId('archived')"
+                >Archived contexts</label
+              >
               <select
-                class="ui-select-trigger w-full"
+                class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
                 [id]="fieldId('archived')"
                 [value]="widget().properties.archived"
                 (change)="setArchived($event)"
@@ -173,24 +201,26 @@ type MetricProperties = MetricWidget['properties'];
               </select>
             </div>
             <p class="text-xs text-muted-foreground">
-              Filters narrow the dashboard scope. Tags filter contexts; they are not metric values.
+              Filters narrow the dashboard scope. Use tags to filter contexts.
             </p>
           </div>
         </details>
       </section>
-      <section class="flex flex-col gap-3 border-t border-border/65 pt-4">
+      <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
         <h4 class="ui-section-label">Appearance</h4>
-        <div class="ui-field">
-          <label hlmLabel [for]="fieldId('format')">Value format</label>
+        <div class="ui-field grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2">
+          <label hlmLabel class="text-xs font-medium" [for]="fieldId('format')">Format</label>
           <select
-            class="ui-select-trigger w-full"
+            class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
             [id]="fieldId('format')"
             [value]="widget().properties.format"
             (change)="setFormat($event)"
           >
             @if (metric().unit === 'ms') {
               <option value="duration">Hours and minutes</option>
-              <option value="hours">Decimal hours</option>
+              <option value="hours" [selected]="widget().properties.format === 'hours'">
+                Decimal hours
+              </option>
             }
             @if (metric().unit === 'count') {
               <option value="number">Number</option>
@@ -201,10 +231,12 @@ type MetricProperties = MetricWidget['properties'];
           </select>
         </div>
         @if (widget().properties.format !== 'duration' && metric().unit !== 'count') {
-          <div class="ui-field">
-            <label hlmLabel [for]="fieldId('precision')">Decimal places</label>
+          <div class="ui-field min-w-0 gap-1.5">
+            <label hlmLabel class="text-xs font-medium" [for]="fieldId('precision')"
+              >Decimal places</label
+            >
             <select
-              class="ui-select-trigger w-full"
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
               [id]="fieldId('precision')"
               [value]="widget().properties.precision"
               (change)="setPrecision($event)"
@@ -217,16 +249,16 @@ type MetricProperties = MetricWidget['properties'];
         }
       </section>
       @if (gauge(); as p) {
-        <section class="flex flex-col gap-3 border-t border-border/65 pt-4">
+        <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
           <h4 class="ui-section-label">Scale & goal</h4>
           @if (unitResetNotice()) {
             <p class="text-xs text-muted-foreground" role="status">{{ unitResetNotice() }}</p>
           }
           <p class="text-xs text-muted-foreground">Values in {{ unitLabel() }}.</p>
-          <div class="ui-field">
-            <label hlmLabel [for]="fieldId('goal-mode')">Goal</label>
+          <div class="ui-field min-w-0 gap-1.5">
+            <label hlmLabel class="text-xs font-medium" [for]="fieldId('goal-mode')">Goal</label>
             <select
-              class="ui-select-trigger w-full"
+              class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
               [id]="fieldId('goal-mode')"
               [value]="p.goalMode"
               (change)="setGoalMode($event)"
@@ -237,13 +269,13 @@ type MetricProperties = MetricWidget['properties'];
             </select>
           </div>
           @for (field of gaugeFields; track field.key) {
-            <div class="ui-field">
-              <label hlmLabel [for]="fieldId(field.key)"
+            <div class="ui-field min-w-0 gap-1.5">
+              <label hlmLabel class="text-xs font-medium" [for]="fieldId(field.key)"
                 >{{ field.label }} ({{ unitLabel() }})</label
               >
               <input
                 hlmInput
-                class="dashboard-field-control h-9"
+                class="dashboard-field-control h-9 text-dense"
                 type="number"
                 min="0"
                 [step]="metric().unit === 'count' ? 1 : 'any'"
@@ -267,21 +299,22 @@ type MetricProperties = MetricWidget['properties'];
             </div>
           }
           @for (field of visibilityFields; track field.key) {
-            <label hlmLabel class="flex items-center gap-2">
-              <input
-                type="checkbox"
-                class="size-4 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
-                [checked]="p[field.key]"
-                (change)="setBoolean(field.key, $event)"
-              />
-              {{ field.label }}
-            </label>
+            <ctx-widget-properties-switch
+              [label]="field.label"
+              [disabled]="disabled()"
+              [checked]="p[field.key]"
+              (checkedChange)="setBoolean(field.key, $event)"
+            />
           }
           <details>
             <summary
-              class="cursor-pointer rounded-md text-xs text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              class="flex list-none items-center gap-2 cursor-pointer rounded-lg border border-border/70 bg-muted/40 px-2.5 py-2 text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             >
               Color thresholds
+              <ng-icon
+                name="lucideChevronDown"
+                class="ml-auto text-sm text-muted-foreground transition-transform in-open:rotate-180"
+              />
             </summary>
             <p class="mt-3 text-xs text-muted-foreground">
               Without thresholds, the color follows the goal. Each threshold applies from its value
@@ -299,13 +332,13 @@ type MetricProperties = MetricWidget['properties'];
                   (change)="setThresholdValue(i, $event)"
                 />
                 <select
-                  class="ui-select-trigger min-w-0 flex-1"
+                  class="ui-select-trigger h-9 min-w-0 flex-1 rounded-lg bg-background text-foreground"
                   [attr.aria-label]="'Threshold ' + (i + 1) + ' color'"
                   [value]="threshold.tone"
                   (change)="setThresholdTone(i, $event)"
                 >
                   @for (tone of tones; track tone) {
-                    <option [value]="tone">{{ tone }}</option>
+                    <option [value]="tone" [selected]="threshold.tone === tone">{{ tone }}</option>
                   }
                 </select>
                 <button
@@ -316,7 +349,7 @@ type MetricProperties = MetricWidget['properties'];
                   [attr.aria-label]="'Remove threshold ' + (i + 1)"
                   (click)="removeThreshold(i)"
                 >
-                  ×
+                  <ng-icon name="lucideX" />
                 </button>
               </div>
             }
@@ -329,7 +362,7 @@ type MetricProperties = MetricWidget['properties'];
               [disabled]="!canAddThreshold()"
               (click)="addThreshold()"
             >
-              Add threshold
+              <ng-icon name="lucidePlus" />Add threshold
             </button>
           </details>
         </section>
@@ -337,6 +370,7 @@ type MetricProperties = MetricWidget['properties'];
       @if (radar(); as p) {
         <ctx-radar-widget-properties
           [properties]="p"
+          [disabled]="disabled()"
           [widgetId]="widget().id"
           [idSuffix]="idSuffix()"
           [projects]="projects()"
@@ -350,15 +384,19 @@ type MetricProperties = MetricWidget['properties'];
       }
       <details class="border-t border-border/65 pt-3">
         <summary
-          class="cursor-pointer rounded-md text-xs text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          class="flex list-none items-center gap-2 cursor-pointer rounded-lg border border-border/70 bg-muted/40 px-2.5 py-2 text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Widget query
+          <ng-icon name="lucideCode" class="text-sm text-muted-foreground" /> Widget query
+          <ng-icon
+            name="lucideChevronDown"
+            class="ml-auto text-sm text-muted-foreground transition-transform in-open:rotate-180"
+          />
         </summary>
-        <div class="ui-field mt-3">
-          <label hlmLabel [for]="fieldId('query')">Query</label>
+        <div class="ui-field mt-3 min-w-0 gap-1.5">
+          <label hlmLabel class="text-xs font-medium" [for]="fieldId('query')">Query</label>
           <textarea
             hlmTextarea
-            class="dashboard-field-control min-h-24"
+            class="dashboard-field-control min-h-24 font-mono text-xs"
             [id]="fieldId('query')"
             [value]="widget().query"
             maxlength="8000"
@@ -369,15 +407,6 @@ type MetricProperties = MetricWidget['properties'];
           </p>
         </div>
       </details>
-      <button
-        hlmBtn
-        variant="ghost"
-        type="button"
-        class="justify-start text-destructive"
-        (click)="deleteRequested.emit()"
-      >
-        Delete widget
-      </button>
     </fieldset>
   `,
 })
@@ -391,7 +420,6 @@ export class MetricWidgetPropertiesComponent {
   readonly contexts = input<readonly SearchSelectOption[]>([]);
   readonly tags = input<readonly string[]>([]);
   readonly widgetChange = output<MetricWidget>();
-  readonly deleteRequested = output<void>();
   readonly metrics = METRICS;
   readonly periods = PERIODS;
   readonly tones = METRIC_TONES;
@@ -444,6 +472,10 @@ export class MetricWidgetPropertiesComponent {
     { value: '', label: 'All tags' },
     ...this.tags().map((tag) => ({ value: tag, label: tag })),
   ]);
+  readonly filterCount = computed(() => {
+    const { projectId, contextId, tag, archived } = this.widget().properties;
+    return [projectId, contextId, tag, archived !== 'include'].filter(Boolean).length;
+  });
   readonly canAddThreshold = computed(() => {
     const p = this.gauge();
     return (
@@ -530,9 +562,9 @@ export class MetricWidgetPropertiesComponent {
   }
   setBoolean(
     key: 'includeRunning' | 'showValue' | 'showTarget' | 'showPercentage',
-    event: Event,
+    checked: boolean,
   ): void {
-    this.update({ [key]: (event.target as HTMLInputElement).checked });
+    this.update({ [key]: checked });
   }
   setGoalMode(event: Event): void {
     const goalMode = (event.target as HTMLSelectElement).value as GaugeWidgetProperties['goalMode'];

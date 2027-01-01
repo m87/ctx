@@ -4,10 +4,11 @@ export function colorHash(id: string) {
     hash = id.charCodeAt(i) + ((hash << 5) - hash);
   }
 
-  const r = (hash >> 0) & 0xff;
-  const g = (hash >> 8) & 0xff;
-  const b = (hash >> 16) & 0xff;
-  return `rgba(${r}, ${g}, ${b}, 1)`;
+  return `var(--project-${(Math.abs(hash) % 6) + 1}, var(--primary))`;
+}
+
+export function chartColor(index: number) {
+  return `var(--chart-${(index % 6) + 1})`;
 }
 
 export function durationAsH(duration: number) {

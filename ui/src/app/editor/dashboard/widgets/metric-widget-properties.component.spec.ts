@@ -99,15 +99,15 @@ describe('MetricWidgetPropertiesComponent', () => {
       }),
     );
     acceptChange();
-    const missing = control<HTMLInputElement>(
-      '[aria-label="Radar project axes"] > div:nth-child(3) input',
+    const missing = control<HTMLButtonElement>(
+      '[role="checkbox"][aria-label="Unavailable category (project:missing)"]',
     );
-    missing.checked = false;
-    missing.dispatchEvent(new Event('change'));
+    expect(missing.getAttribute('aria-checked')).toBe('true');
+    missing.click();
     acceptChange();
-    const noProject = control<HTMLInputElement>('[aria-label="Radar project axes"] input');
-    noProject.checked = true;
-    noProject.dispatchEvent(new Event('change'));
+    const noProject = control<HTMLButtonElement>('[role="checkbox"][aria-label="No project"]');
+    expect(noProject.getAttribute('aria-checked')).toBe('false');
+    noProject.click();
     expect(changed).toHaveBeenLastCalledWith(
       expect.objectContaining({
         properties: expect.objectContaining({ axisKeys: ['project:a', 'project:none'] }),
@@ -133,9 +133,15 @@ describe('MetricWidgetPropertiesComponent', () => {
     });
     fixture.componentRef.setInput('contexts', contexts);
     fixture.detectChanges();
-    const inputs = Array.from(element.querySelectorAll<HTMLInputElement>('[role="group"] input'));
+    const inputs = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('[role="group"] [role="checkbox"]'),
+    );
     expect(inputs).toHaveLength(9);
-    expect(inputs.slice(0, 8).every((input) => input.checked && !input.disabled)).toBe(true);
+    expect(
+      inputs
+        .slice(0, 8)
+        .every((input) => input.getAttribute('aria-checked') === 'true' && !input.disabled),
+    ).toBe(true);
     expect(inputs[8].disabled).toBe(true);
   });
 
@@ -199,15 +205,15 @@ describe('MetricWidgetPropertiesComponent', () => {
     ['showSummary', 'Show period summary'],
   ] as const)('updates radar %s through the parent form', (key, label) => {
     const { element, changed } = radar();
-    const input = Array.from(element.querySelectorAll('label'))
-      .find((element) => element.textContent?.includes(label))
-      ?.querySelector('input');
-    if (!input) throw new Error(`Missing checkbox: ${label}`);
-    input.checked = !input.checked;
-    input.dispatchEvent(new Event('change'));
+    const input = element.querySelector<HTMLButtonElement>(
+      `[role="switch"][aria-label="${label}"]`,
+    );
+    if (!input) throw new Error(`Missing switch: ${label}`);
+    const checked = input.getAttribute('aria-checked') === 'true';
+    input.click();
     expect(changed).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        properties: expect.objectContaining({ [key]: input.checked }),
+        properties: expect.objectContaining({ [key]: !checked }),
       }),
     );
   });

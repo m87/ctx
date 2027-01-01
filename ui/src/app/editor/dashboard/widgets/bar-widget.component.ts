@@ -1,3 +1,5 @@
+import { ChartValuesComponent } from './chart-values.component';
+import { WidgetStatusComponent } from './widget-status.component';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ChartBounds } from '@tanstack/charts';
@@ -31,10 +33,16 @@ const AXIS_ALLOWANCE = 32;
 
 @Component({
   selector: 'ctx-bar-widget',
-  imports: [ChartFrameComponent, RouterLink],
-  host: { class: 'flex min-h-0 flex-1 flex-col gap-3' },
+  imports: [ChartValuesComponent, WidgetStatusComponent, ChartFrameComponent, RouterLink],
+  host: { class: 'flex min-h-0 flex-1 flex-col gap-2' },
   template: `
-    @if (rows().length) {
+    @if (showTable() && rows().length) {
+      <ctx-chart-values
+        [heading]="widget().properties.title || 'Bar chart'"
+        [columns]="['Category', 'Value']"
+        [rows]="tableRows()"
+      />
+    } @else if (rows().length) {
       <div class="flex min-h-0 flex-1 flex-col overflow-auto">
         <ctx-chart-frame
           [chart]="options()"
@@ -44,7 +52,7 @@ const AXIS_ALLOWANCE = 32;
           @for (box of labelBoxes(); track box.row.key) {
             @if (box.row.entity; as entity) {
               <a
-                class="absolute flex items-center truncate rounded-sm text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                class="absolute flex items-center truncate rounded-sm text-xs font-medium text-card-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                 [class.justify-center]="vertical()"
                 [style.left.px]="box.left"
                 [style.top.px]="box.top"
@@ -56,7 +64,7 @@ const AXIS_ALLOWANCE = 32;
               >
             } @else {
               <span
-                class="absolute flex items-center truncate text-xs"
+                class="absolute flex items-center truncate text-xs text-card-foreground"
                 [class.justify-center]="vertical()"
                 [style.left.px]="box.left"
                 [style.top.px]="box.top"
@@ -70,17 +78,21 @@ const AXIS_ALLOWANCE = 32;
         </ctx-chart-frame>
       </div>
     } @else {
-      <p role="status" class="text-sm text-muted-foreground">No activity in the selected period.</p>
+      <ctx-widget-status />
     }
-    @if (widget().properties.showSummary) {
-      <p class="text-xs text-muted-foreground">
-        {{ result().categories.totalCategories }} categories ·
-        {{ format(result().categories.totalValue) }}
-        total
-        @if (result().categories.omittedCategories) {
-          · {{ result().categories.omittedCategories }} omitted
-        }
-      </p>
+    @if (rows().length && widget().properties.showSummary) {
+      <footer class="dashboard-widget-footer">
+        <p>
+          {{ result().categories.totalCategories }} categories ·
+          <strong class="font-semibold tabular-nums text-card-foreground">{{
+            format(result().categories.totalValue)
+          }}</strong>
+          total
+          @if (result().categories.omittedCategories) {
+            · {{ result().categories.omittedCategories }} omitted
+          }
+        </p>
+      </footer>
     }
   `,
 })
@@ -88,6 +100,10 @@ export class BarWidgetComponent {
   private readonly router = inject(Router);
   readonly widget = input.required<BarWidgetDefinition>();
   readonly result = input.required<CategoriesResult>();
+  readonly showTable = input(false);
+  readonly tableRows = computed(() =>
+    this.rows().map((row) => [row.label, this.format(row.value)]),
+  );
   readonly editing = input(false);
   readonly area = signal<ChartBounds | null>(null);
   readonly vertical = computed(() => this.widget().properties.orientation === 'vertical');

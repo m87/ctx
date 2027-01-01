@@ -1,4 +1,8 @@
+import { WidgetPropertiesSwitchComponent } from './widget-properties-switch.component';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowUp, lucideArrowDown, lucideCheck } from '@ng-icons/lucide';
 import { Component, computed, input, output } from '@angular/core';
+import { BrnCheckbox } from '@spartan-ng/brain/checkbox';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -7,16 +11,26 @@ import { metricInfo, RadarWidgetProperties } from '../metric-widget-definition';
 
 @Component({
   selector: 'ctx-radar-widget-properties',
-  imports: [HlmButtonImports, HlmInputImports, HlmLabelImports],
+  providers: [provideIcons({ lucideArrowUp, lucideArrowDown, lucideCheck })],
+  imports: [
+    WidgetPropertiesSwitchComponent,
+    BrnCheckbox,
+    NgIcon,
+    HlmButtonImports,
+    HlmInputImports,
+    HlmLabelImports,
+  ],
   host: { class: 'contents' },
   template: `
     @let p = properties();
-    <section class="flex flex-col gap-3 border-t border-border/65 pt-4">
+    <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
       <h4 class="ui-section-label">Axes</h4>
-      <div class="ui-field">
-        <label hlmLabel [for]="fieldId('axes-by')">Group categories by</label>
+      <div class="ui-field min-w-0 gap-1.5">
+        <label hlmLabel class="text-xs font-medium" [for]="fieldId('axes-by')"
+          >Group categories by</label
+        >
         <select
-          class="ui-select-trigger w-full"
+          class="ui-select-trigger h-9 min-w-0 rounded-lg bg-background text-foreground"
           [id]="fieldId('axes-by')"
           [value]="p.axesBy"
           (change)="setAxesBy($event)"
@@ -32,20 +46,26 @@ import { metricInfo, RadarWidgetProperties } from '../metric-widget-definition';
         </p>
       } @else {
         <div
-          class="flex flex-col gap-1"
+          class="ui-panel-list flex flex-col gap-1 rounded-lg border border-border/70"
           role="group"
           [attr.aria-label]="p.axesBy === 'project' ? 'Radar project axes' : 'Radar context axes'"
         >
           @for (option of radarAxisOptions(); track option.value) {
             <div class="flex min-h-8 items-center gap-2 rounded-md px-2 text-xs hover:bg-muted/40">
               <label class="flex min-w-0 flex-1 items-center gap-2">
-                <input
-                  type="checkbox"
-                  class="size-4 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
+                <brn-checkbox
+                  class="flex size-4 items-center justify-center rounded-md border border-input aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  [aria-label]="option.label"
                   [checked]="p.axisKeys.includes(option.value)"
-                  [disabled]="!p.axisKeys.includes(option.value) && p.axisKeys.length >= 8"
-                  (change)="toggleAxis(option.value, $event)"
-                />
+                  [disabled]="
+                    disabled() || (!p.axisKeys.includes(option.value) && p.axisKeys.length >= 8)
+                  "
+                  (checkedChange)="toggleAxis(option.value, $event)"
+                >
+                  @if (p.axisKeys.includes(option.value)) {
+                    <ng-icon name="lucideCheck" class="text-xs" />
+                  }
+                </brn-checkbox>
                 <span class="truncate">{{ option.label }}</span>
               </label>
               @if (axisIndex(option.value) >= 0) {
@@ -59,7 +79,7 @@ import { metricInfo, RadarWidgetProperties } from '../metric-widget-definition';
                     [attr.aria-label]="'Move ' + option.label + ' axis up'"
                     (click)="moveAxis(axisIndex(option.value), -1)"
                   >
-                    ↑
+                    <ng-icon name="lucideArrowUp" />
                   </button>
                   <button
                     hlmBtn
@@ -70,7 +90,7 @@ import { metricInfo, RadarWidgetProperties } from '../metric-widget-definition';
                     [attr.aria-label]="'Move ' + option.label + ' axis down'"
                     (click)="moveAxis(axisIndex(option.value), 1)"
                   >
-                    ↓
+                    <ng-icon name="lucideArrowDown" />
                   </button>
                 </span>
               }
@@ -82,16 +102,17 @@ import { metricInfo, RadarWidgetProperties } from '../metric-widget-definition';
         </div>
       }
     </section>
-    <section class="flex flex-col gap-3 border-t border-border/65 pt-4">
+    <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
       <h4 class="ui-section-label">Scale and target</h4>
       @if (unitResetNotice()) {
         <p class="text-xs text-muted-foreground" role="status">{{ unitResetNotice() }}</p>
       }
-      <div class="ui-field">
-        <label hlmLabel [for]="fieldId('scale-maximum')">Scale maximum ({{ unitLabel() }})</label
+      <div class="ui-field min-w-0 gap-1.5">
+        <label hlmLabel class="text-xs font-medium" [for]="fieldId('scale-maximum')"
+          >Scale maximum ({{ unitLabel() }})</label
         ><input
           hlmInput
-          class="dashboard-field-control h-9"
+          class="dashboard-field-control h-9 text-dense"
           type="number"
           min="0"
           [step]="metric().unit === 'count' ? 1 : 'any'"
@@ -100,11 +121,12 @@ import { metricInfo, RadarWidgetProperties } from '../metric-widget-definition';
           (change)="setRadarNumber('scaleMaximum', $event)"
         />
       </div>
-      <div class="ui-field">
-        <label hlmLabel [for]="fieldId('target-value')">Target per axis ({{ unitLabel() }})</label
+      <div class="ui-field min-w-0 gap-1.5">
+        <label hlmLabel class="text-xs font-medium" [for]="fieldId('target-value')"
+          >Target per axis ({{ unitLabel() }})</label
         ><input
           hlmInput
-          class="dashboard-field-control h-9"
+          class="dashboard-field-control h-9 text-dense"
           type="number"
           min="0"
           [step]="metric().unit === 'count' ? 1 : 'any'"
@@ -113,27 +135,24 @@ import { metricInfo, RadarWidgetProperties } from '../metric-widget-definition';
           (change)="setRadarNumber('targetValue', $event)"
         />
       </div>
-      <p class="text-xs text-muted-foreground">
-        Targets are reference values; the chart does not rate higher or lower values.
-      </p>
+      <p class="text-xs text-muted-foreground">The target marks a reference value for each axis.</p>
     </section>
-    <section class="flex flex-col gap-3 border-t border-border/65 pt-4">
+    <section class="flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3.5">
       <h4 class="ui-section-label">Appearance</h4>
       @for (field of radarVisibilityFields; track field.key) {
-        <label hlmLabel class="flex items-center gap-2"
-          ><input
-            type="checkbox"
-            class="size-4 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
-            [checked]="p[field.key]"
-            (change)="setRadarBoolean(field.key, $event)"
-          />{{ field.label }}</label
-        >
+        <ctx-widget-properties-switch
+          [label]="field.label"
+          [disabled]="disabled()"
+          [checked]="p[field.key]"
+          (checkedChange)="setRadarBoolean(field.key, $event)"
+        />
       }
     </section>
   `,
 })
 export class RadarWidgetPropertiesComponent {
   readonly properties = input.required<RadarWidgetProperties>();
+  readonly disabled = input(false);
   readonly widgetId = input.required<string>();
   readonly idSuffix = input('');
   readonly projects = input<readonly SearchSelectOption[]>([]);
@@ -187,8 +206,7 @@ export class RadarWidgetPropertiesComponent {
   axisIndex(key: string): number {
     return this.properties().axisKeys.indexOf(key);
   }
-  toggleAxis(key: string, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
+  toggleAxis(key: string, checked: boolean): void {
     const axisKeys = checked
       ? [...this.properties().axisKeys, key]
       : this.properties().axisKeys.filter((item) => item !== key);
@@ -208,7 +226,10 @@ export class RadarWidgetPropertiesComponent {
     if (value !== null && !Number.isFinite(value)) return;
     this.propertiesChange.emit({ [key]: value });
   }
-  setRadarBoolean(key: 'showValues' | 'showGrid' | 'showFill' | 'showSummary', event: Event): void {
-    this.propertiesChange.emit({ [key]: (event.target as HTMLInputElement).checked });
+  setRadarBoolean(
+    key: 'showValues' | 'showGrid' | 'showFill' | 'showSummary',
+    checked: boolean,
+  ): void {
+    this.propertiesChange.emit({ [key]: checked });
   }
 }

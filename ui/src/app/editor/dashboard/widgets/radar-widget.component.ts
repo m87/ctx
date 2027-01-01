@@ -1,3 +1,6 @@
+import { ChartValuesComponent } from './chart-values.component';
+import { WidgetStatusComponent } from './widget-status.component';
+import { WidgetHeaderComponent } from './widget-header.component';
 import { Component, computed, input, signal } from '@angular/core';
 import { ChartOptions } from '@tanstack/charts/angular';
 import {
@@ -10,59 +13,50 @@ import { radarChartDefinition, radarEffectiveMaximum } from './radar-chart-defin
 
 @Component({
   selector: 'ctx-radar-widget',
-  imports: [ChartFrameComponent],
+  imports: [
+    ChartValuesComponent,
+    WidgetHeaderComponent,
+    WidgetStatusComponent,
+    ChartFrameComponent,
+  ],
   host: { class: 'dashboard-metric-card' },
   template: `
-    <header class="min-w-0">
-      <h3 class="truncate text-sm font-semibold" [title]="title()">{{ title() }}</h3>
-      @if (properties().description) {
-        <p class="mt-1 truncate text-meta text-muted-foreground">{{ properties().description }}</p>
-      }
-      <p class="mt-1 truncate text-meta text-muted-foreground">
-        {{ period() }} · {{ metricLabel() }}
-      </p>
-    </header>
+    <ctx-widget-header
+      [tableAvailable]="canInspect()"
+      [(showTable)]="showTable"
+      type="radar"
+      [heading]="title()"
+      [description]="properties().description"
+      [period]="period()"
+    />
     @if (properties().axesBy !== 'weekday' && properties().axisKeys.length < 3) {
-      <p
-        class="flex flex-1 items-center justify-center text-xs text-muted-foreground"
-        role="status"
-      >
-        Choose at least 3 axes to preview the radar chart.
-      </p>
+      <ctx-widget-status
+        state="configure"
+        message="Choose at least 3 axes to preview the radar chart."
+      />
     } @else if (error() || result()?.error) {
-      <p class="flex flex-1 items-center text-xs text-destructive" role="status">
-        {{ error() || result()?.error }}
-      </p>
+      <ctx-widget-status state="error" [message]="error() || result()?.error || ''" />
     } @else if (!result()) {
-      <p
-        class="flex flex-1 items-center justify-center text-sm text-muted-foreground"
-        role="status"
-      >
-        Loading…
-      </p>
+      <ctx-widget-status state="loading" />
     } @else if (noActivity()) {
-      <p
-        class="flex flex-1 items-center justify-center text-xs text-muted-foreground"
-        role="status"
-      >
-        No activity in the selected period.
-      </p>
+      <ctx-widget-status />
     } @else if (!radar()?.axes?.length || allMissing()) {
-      <p
-        class="flex flex-1 items-center justify-center text-xs text-muted-foreground"
-        role="status"
-      >
-        No data for this period.
-      </p>
+      <ctx-widget-status message="No data for this period." />
+    } @else if (canInspect() && showTable()) {
+      <ctx-chart-values
+        [heading]="title()"
+        [columns]="['Category', metricLabel(), 'Status']"
+        [rows]="tableRows()"
+      />
     } @else {
-      <div class="flex min-h-0 flex-1 flex-col gap-1">
+      <div class="flex min-h-32 flex-1 flex-col gap-1">
         <ctx-chart-frame class="max-h-96" [chart]="options()" />
         @if (activeAxis(); as axis) {
-          <p class="text-center text-caption text-muted-foreground" aria-live="polite">
+          <p class="truncate text-center text-meta text-muted-foreground" aria-live="polite">
             <strong class="font-medium text-foreground">{{ axis.label }}</strong
             >: {{ format(axis.value) }}
             @if (axis.observedDays !== null) {
-              · {{ axis.observedDays }} observed days
+              · {{ axis.observedDays }} observed {{ axis.observedDays === 1 ? 'day' : 'days' }}
             }
             @if (axis.status === 'unobserved') {
               · not observed
@@ -72,64 +66,32 @@ import { radarChartDefinition, radarEffectiveMaximum } from './radar-chart-defin
           </p>
         }
       </div>
-      <div
-        class="flex flex-wrap items-center justify-between gap-2 border-t border-border/65 pt-2 text-caption text-muted-foreground"
-      >
+      <footer class="dashboard-widget-footer">
         <span class="flex items-center gap-1.5"
           ><i class="dashboard-radar-legend"></i>{{ metricLabel() }}</span
         >
-        @if (properties().targetValue !== null) {
-          <span>Target: {{ format(properties().targetValue) }} per axis</span>
+        @if (properties().showSummary) {
+          <span
+            >{{ summaryLabel() }}
+            <strong class="font-semibold tabular-nums text-card-foreground">{{
+              format(radar()?.totalValue ?? null)
+            }}</strong></span
+          >
         }
         <span>Scale 0–{{ format(effectiveMaximum()) }}</span>
-      </div>
-      @if (properties().showSummary) {
-        <p class="text-caption text-muted-foreground">
-          {{ summaryLabel() }}:
-          <span class="tabular-nums text-foreground">{{
-            format(radar()?.totalValue ?? null)
-          }}</span>
-        </p>
-      }
+        @if (properties().targetValue !== null) {
+          <span>Target {{ format(properties().targetValue) }} per axis</span>
+        }
+      </footer>
       @if (incompleteCount()) {
-        <p class="text-caption text-warning">Incomplete data on {{ incompleteCount() }} axes.</p>
+        <p class="text-caption text-warning">
+          Incomplete data on {{ incompleteCount() }}
+          {{ incompleteCount() === 1 ? 'axis' : 'axes' }}.
+        </p>
       }
       @if (extendedScale()) {
         <p class="text-caption text-warning">Scale extended to {{ format(effectiveMaximum()) }}.</p>
       }
-      <details class="text-caption">
-        @if (!editing()) {
-          <summary
-            class="cursor-pointer rounded-md text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Data table
-          </summary>
-          <table class="mt-2 w-full text-left">
-            <caption class="sr-only">
-              {{
-                title()
-              }}
-              values by axis
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Category</th>
-                <th scope="col">Value</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (axis of axes(); track axis.key) {
-                <tr>
-                  <th scope="row" class="py-1 font-medium">{{ axis.label }}</th>
-                  <td class="py-1 tabular-nums">{{ format(axis.value) }}</td>
-                  <td class="py-1 text-muted-foreground">{{ axis.status }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        }
-      </details>
     }
   `,
 })
@@ -139,6 +101,19 @@ export class RadarWidgetComponent {
   readonly error = input('');
   readonly period = input('');
   readonly editing = input(false);
+  readonly showTable = signal(false);
+  readonly canInspect = computed(
+    () =>
+      !this.editing() &&
+      !this.noActivity() &&
+      !this.allMissing() &&
+      !this.error() &&
+      !this.result()?.error &&
+      (this.properties().axesBy === 'weekday' || this.properties().axisKeys.length >= 3),
+  );
+  readonly tableRows = computed(() =>
+    this.axes().map((axis) => [axis.label, this.format(axis.value), axis.status]),
+  );
   readonly activeIndex = signal(0);
   readonly radar = computed(() => {
     const result = this.result();

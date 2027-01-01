@@ -1,16 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { CdkDrag, CdkDragEnd, CdkDragPreview, CdkDropList } from '@angular/cdk/drag-drop';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import {
-  lucideType,
-  lucideHash,
-  lucideGauge,
-  lucideRadar,
-  lucideChartBar,
-  lucideCalendarDays,
-  lucideChartNoAxesCombined,
-  lucideTable,
-} from '@ng-icons/lucide';
+import { widgetIcons } from './widget-icons';
 import { WIDGET_CATALOG, DashboardWidgetType } from './dashboard-definition';
 import { GridPoint } from './dashboard-layout';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -18,40 +9,42 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 @Component({
   selector: 'ctx-widget-palette',
   imports: [CdkDrag, CdkDragPreview, CdkDropList, NgIcon, HlmButtonImports],
-  providers: [
-    provideIcons({
-      lucideType,
-      lucideHash,
-      lucideGauge,
-      lucideRadar,
-      lucideChartBar,
-      lucideCalendarDays,
-      lucideChartNoAxesCombined,
-      lucideTable,
-    }),
-  ],
+  providers: [provideIcons(widgetIcons)],
+  host: { class: 'block shrink-0 @container' },
   template: `
-    <div cdkDropList [cdkDropListSortingDisabled]="true" class="grid grid-cols-2 gap-2 p-3">
+    <div class="flex items-center justify-between gap-2 px-3 pt-3 pb-2.5">
+      <h3 class="ui-section-label">Add widget</h3>
+      @if (draggable()) {
+        <span class="text-meta text-muted-foreground">Click or drag</span>
+      }
+    </div>
+    <div
+      cdkDropList
+      [cdkDropListSortingDisabled]="true"
+      class="grid grid-cols-4 gap-1.5 px-3 pb-3 @xl:grid-cols-8"
+    >
       @for (entry of entries; track entry.type) {
         <button
           cdkDrag
           hlmBtn
-          variant="ghost"
+          variant="outline"
           [disabled]="disabled()"
           [cdkDragDisabled]="disabled() || !draggable()"
           [cdkDragData]="entry.type"
           type="button"
-          class="dashboard-palette-item h-auto min-h-16 w-full flex-col items-start justify-center gap-1 text-foreground"
+          class="h-15 w-full min-w-0 flex-col gap-1.5 rounded-lg border-border/70 px-0 text-xs font-medium shadow-xs hover:border-ring/65 hover:shadow-sm focus-visible:ring-2"
+          [class.dashboard-palette-item]="draggable()"
           [attr.aria-label]="'Add ' + entry.label + ' widget'"
-          title="Drag onto the dashboard or click to add"
+          [title]="purpose(entry.type)"
           (cdkDragStarted)="startDrag(entry.type)"
           (cdkDragMoved)="dragMoved.emit($event.pointerPosition)"
           (cdkDragEnded)="finishDrag($event)"
           (click)="addFromButton(entry.type)"
         >
-          <ng-icon [name]="entry.icon"></ng-icon>
-          <span class="text-xs font-medium">{{ entry.label }}</span>
-          <span class="text-caption text-muted-foreground">{{ purpose(entry.type) }}</span>
+          <span class="inline-flex text-primary"
+            ><ng-icon [name]="entry.icon" class="text-xl"
+          /></span>
+          <span class="text-meta">{{ entry.shortLabel }}</span>
           <ng-template cdkDragPreview>
             <div
               class="dashboard-palette-preview flex items-center gap-2 rounded-lg border bg-card p-3 text-card-foreground shadow-xs"
@@ -67,7 +60,10 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
   `,
 })
 export class WidgetPaletteComponent {
-  readonly entries = WIDGET_CATALOG;
+  readonly entries = WIDGET_CATALOG.map((entry) => ({
+    ...entry,
+    shortLabel: entry.label.replace(' chart', ''),
+  }));
   readonly overCanvas = input(false);
   readonly disabled = input(false);
   readonly draggable = input(true);
@@ -89,13 +85,13 @@ export class WidgetPaletteComponent {
       case 'radar':
         return 'Compare categories';
       case 'bar':
-        return 'Rank categories';
+        return 'Rank values';
       case 'heatmap':
-        return 'Explore daily activity';
+        return 'Daily activity';
       case 'line':
-        return 'Track values over time';
+        return 'Time series';
       case 'table':
-        return 'Compare grouped metrics';
+        return 'Compare metrics in a table';
     }
   }
 

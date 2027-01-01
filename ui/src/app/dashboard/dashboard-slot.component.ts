@@ -18,7 +18,7 @@ import { DashboardViewComponent } from './dashboard-view.component';
     RouterLink,
   ],
   host: {
-    class: 'block w-full overflow-x-clip text-foreground',
+    class: 'block min-w-0 text-foreground',
   },
   template: `
     @if (dashboardsQuery.isLoading()) {
@@ -35,11 +35,7 @@ import { DashboardViewComponent } from './dashboard-view.component';
         (retry)="dashboardsQuery.refetch()"
       ></ctx-query-error-state>
     } @else if (dashboard(); as dashboard) {
-      <ctx-dashboard-view
-        [dashboard]="dashboard"
-        [scope]="scope()"
-        [embedded]="true"
-      ></ctx-dashboard-view>
+      <ctx-dashboard-view [dashboard]="dashboard" [scope]="scope()" />
     } @else {
       <div class="ui-empty-state flex flex-col items-center gap-3 py-10">
         <p>No active dashboard for this view.</p>
